@@ -1,2435 +1,660 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Noctilume — Bioluminescent Fog-of-War Maze</title>
-  <style>
-    :root {
-      --bg-deep: #040814;
-      --bg-mid: #091326;
-      --glass-bg: rgba(9, 19, 38, 0.78);
-      --glass-border: rgba(56, 189, 248, 0.28);
-      --cyan: #22d3ee;
-      --sky: #38bdf8;
-      --ice: #e0f2fe;
-      --gold: #fbbf24;
-      --gold-soft: #fde68a;
-      --emerald: #34d399;
-      --violet: #a78bfa;
-      --text: #f0f9ff;
-      --muted: #94a3b8;
-    }
-
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      user-select: none;
-      -webkit-user-select: none;
-    }
-
-    html, body {
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background: radial-gradient(circle at 50% 45%, var(--bg-mid) 0%, var(--bg-deep) 78%);
-      color: var(--text);
-      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    }
-
-    #gameCanvas {
-      display: block;
-      width: 100%;
-      height: 100%;
-      cursor: crosshair;
-    }
-
-    .hud-top {
-      position: fixed;
-      top: 14px;
-      left: 16px;
-      right: 16px;
-      z-index: 10;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 14px;
-      padding: 10px 18px;
-      background: var(--glass-bg);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border: 1px solid var(--glass-border);
-      border-radius: 14px;
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(224, 242, 254, 0.08);
-    }
-
-    .brand-group {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      flex-shrink: 0;
-    }
-
-    .brand-title {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 18px;
-      font-weight: 700;
-      letter-spacing: 0.12em;
-      color: var(--ice);
-      text-shadow: 0 0 12px rgba(34, 211, 238, 0.55);
-    }
-
-    .brand-dot {
-      width: 10px;
-      height: 10px;
-      border-radius: 50%;
-      background: #ffffff;
-      box-shadow: 0 0 10px var(--cyan), 0 0 20px var(--sky);
-    }
-
-    .diff-pills {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      background: rgba(4, 8, 20, 0.55);
-      padding: 4px;
-      border-radius: 10px;
-      border: 1px solid rgba(56, 189, 248, 0.16);
-    }
-
-    .diff-btn {
-      appearance: none;
-      border: 1px solid transparent;
-      background: transparent;
-      color: var(--muted);
-      font-size: 13px;
-      font-weight: 600;
-      padding: 5px 10px;
-      border-radius: 7px;
-      cursor: pointer;
-      transition: all 0.16s ease;
-    }
-
-    .diff-btn:hover {
-      color: var(--ice);
-      background: rgba(56, 189, 248, 0.1);
-    }
-
-    .diff-btn.active {
-      color: var(--ice);
-      background: rgba(34, 211, 238, 0.18);
-      border-color: rgba(34, 211, 238, 0.48);
-      box-shadow: 0 0 12px rgba(34, 211, 238, 0.22);
-    }
-
-    .stats-group {
-      display: flex;
-      align-items: center;
-      gap: 22px;
-      flex-wrap: wrap;
-      justify-content: center;
-    }
-
-    .stat-item {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      line-height: 1.15;
-    }
-
-    .stat-label {
-      font-size: 13px;
-      font-weight: 600;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: var(--muted);
-      margin-bottom: 2px;
-    }
-
-    .stat-value {
-      font-family: ui-monospace, "Cascadia Mono", "SFMono-Regular", Menlo, Consolas, monospace;
-      font-variant-numeric: tabular-nums;
-      font-size: 20px;
-      font-weight: 700;
-      color: var(--ice);
-    }
-
-    .stat-value.gold {
-      color: var(--gold-soft);
-      text-shadow: 0 0 10px rgba(251, 191, 36, 0.35);
-    }
-
-    .stat-value.cyan {
-      color: var(--cyan);
-    }
-
-    .actions-group {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-shrink: 0;
-    }
-
-    .icon-btn {
-      appearance: none;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 7px 12px;
-      border-radius: 9px;
-      border: 1px solid rgba(56, 189, 248, 0.26);
-      background: rgba(4, 8, 20, 0.5);
-      color: var(--ice);
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all 0.15s ease;
-    }
-
-    .icon-btn:hover {
-      background: rgba(56, 189, 248, 0.16);
-      border-color: rgba(34, 211, 238, 0.55);
-    }
-
-    .icon-btn.muted {
-      color: var(--muted);
-      border-color: rgba(148, 163, 184, 0.25);
-    }
-
-    .hud-bottom {
-      position: fixed;
-      bottom: 14px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 10;
-      padding: 7px 16px;
-      border-radius: 999px;
-      background: rgba(9, 19, 38, 0.72);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
-      border: 1px solid rgba(56, 189, 248, 0.2);
-      color: var(--muted);
-      font-size: 12.5px;
-      letter-spacing: 0.02em;
-      white-space: nowrap;
-      pointer-events: none;
-    }
-
-    .hud-bottom strong {
-      color: var(--ice);
-      font-weight: 600;
-    }
-
-    @media (min-width: 1120px) {
-      .hud-bottom {
-        display: none;
-      }
-    }
-
-    .toast-banner {
-      position: fixed;
-      top: 67px;
-      left: 50%;
-      transform: translateX(-50%) translateY(-10px);
-      z-index: 15;
-      padding: 5px 14px;
-      border-radius: 999px;
-      background: rgba(9, 19, 38, 0.88);
-      border: 1px solid rgba(52, 211, 153, 0.48);
-      color: #d1fae5;
-      font-size: 12.5px;
-      font-weight: 600;
-      letter-spacing: 0.04em;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.22s ease, transform 0.22s ease;
-    }
-
-    .toast-banner.show {
-      opacity: 1;
-      transform: translateX(-50%) translateY(0);
-    }
-
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      z-index: 30;
-      display: none;
-      align-items: center;
-      justify-content: center;
-      background: rgba(4, 8, 20, 0.76);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-      padding: 20px;
-    }
-
-    .modal-backdrop.open {
-      display: flex;
-    }
-
-    .victory-card {
-      width: 100%;
-      max-width: 480px;
-      background: linear-gradient(165deg, rgba(13, 27, 52, 0.95) 0%, rgba(6, 13, 28, 0.97) 100%);
-      border: 1px solid rgba(56, 189, 248, 0.4);
-      border-radius: 20px;
-      padding: 28px 30px;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65), 0 0 40px rgba(34, 211, 238, 0.14);
-      text-align: center;
-    }
-
-    .victory-kicker {
-      font-size: 12px;
-      font-weight: 700;
-      letter-spacing: 0.18em;
-      text-transform: uppercase;
-      color: var(--emerald);
-      margin-bottom: 6px;
-    }
-
-    .victory-title {
-      font-size: 28px;
-      font-weight: 800;
-      color: var(--ice);
-      margin-bottom: 18px;
-    }
-
-    .rank-badge {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 74px;
-      height: 74px;
-      border-radius: 50%;
-      font-size: 36px;
-      font-weight: 900;
-      margin-bottom: 18px;
-      border: 2px solid var(--gold);
-      color: var(--gold-soft);
-      background: radial-gradient(circle, rgba(251, 191, 36, 0.22) 0%, rgba(251, 191, 36, 0.04) 70%);
-      box-shadow: 0 0 28px rgba(251, 191, 36, 0.28);
-    }
-
-    .rank-badge.rank-a {
-      border-color: var(--cyan);
-      color: var(--ice);
-      background: radial-gradient(circle, rgba(34, 211, 238, 0.22) 0%, rgba(34, 211, 238, 0.04) 70%);
-      box-shadow: 0 0 28px rgba(34, 211, 238, 0.26);
-    }
-
-    .rank-badge.rank-b {
-      border-color: var(--violet);
-      color: #ede9fe;
-      background: radial-gradient(circle, rgba(167, 139, 250, 0.22) 0%, rgba(167, 139, 250, 0.04) 70%);
-      box-shadow: 0 0 28px rgba(167, 139, 250, 0.25);
-    }
-
-    .victory-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 12px;
-      margin-bottom: 22px;
-    }
-
-    .v-metric {
-      background: rgba(4, 8, 20, 0.55);
-      border: 1px solid rgba(56, 189, 248, 0.18);
-      border-radius: 12px;
-      padding: 12px 14px;
-    }
-
-    .v-metric-label {
-      font-size: 11px;
-      text-transform: uppercase;
-      letter-spacing: 0.1em;
-      color: var(--muted);
-      margin-bottom: 4px;
-    }
-
-    .v-metric-value {
-      font-family: ui-monospace, "Cascadia Mono", "SFMono-Regular", Menlo, Consolas, monospace;
-      font-variant-numeric: tabular-nums;
-      font-size: 21px;
-      font-weight: 700;
-      color: var(--ice);
-    }
-
-    .victory-actions {
-      display: flex;
-      gap: 10px;
-      justify-content: center;
-      flex-wrap: wrap;
-    }
-
-    .primary-btn {
-      appearance: none;
-      border: 1px solid rgba(34, 211, 238, 0.6);
-      background: linear-gradient(135deg, rgba(34, 211, 238, 0.26), rgba(56, 189, 248, 0.16));
-      color: var(--ice);
-      font-size: 14px;
-      font-weight: 700;
-      padding: 10px 20px;
-      border-radius: 10px;
-      cursor: pointer;
-      transition: all 0.15s ease;
-    }
-
-    .primary-btn:hover {
-      background: linear-gradient(135deg, rgba(34, 211, 238, 0.38), rgba(56, 189, 248, 0.24));
-      box-shadow: 0 0 18px rgba(34, 211, 238, 0.3);
-    }
-
-    .secondary-btn {
-      appearance: none;
-      border: 1px solid rgba(148, 163, 184, 0.3);
-      background: rgba(4, 8, 20, 0.55);
-      color: var(--ice);
-      font-size: 13px;
-      font-weight: 600;
-      padding: 10px 14px;
-      border-radius: 10px;
-      cursor: pointer;
-      transition: all 0.15s ease;
-    }
-
-    .secondary-btn:hover {
-      border-color: rgba(56, 189, 248, 0.5);
-      background: rgba(56, 189, 248, 0.12);
-    }
-
-    @media (min-width: 861px) {
-      .stat-desktop-hide {
-        display: none;
-      }
-    }
-
-    @media (max-width: 900px) {
-      .hud-top {
-        flex-wrap: wrap;
-        padding: 8px 12px;
-        gap: 8px;
-      }
-      .stat-value {
-        font-size: 17px;
-      }
-      .hud-bottom {
-        display: none;
-      }
-    }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Noctilume · A deep sea maze</title>
+<style>
+  :root { color-scheme: dark; font: 15px/1.4 'Segoe UI', system-ui, sans-serif; color: #e4fbff; background: #031022; --ice: #83f4eb; --muted: #9cbcd1; --gold: #ffdb89 }
+  * { box-sizing: border-box }
+  body { margin: 0; overflow: hidden; font-variant-numeric: tabular-nums; user-select: none }
+  canvas { display: block }
+  #gameCanvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair }
+  header, footer, aside, #notice { position: fixed; pointer-events: none }
+  header, .controls, .stats, footer, .meter, .levels { display: flex; align-items: center }
+  header { inset: 0 0 auto; padding: 19px 3vw; gap: 2vw; background: linear-gradient(#031020ed, #06142b88, transparent); justify-content: space-between }
+  h1, h2, p { margin: 0 }
+  h1 { font: 500 clamp(24px, 2.7vw, 38px)/1.1 Georgia, serif; letter-spacing: -.05em }
+  h1::before { content: '✦'; margin-right: .3em; color: var(--gold); text-shadow: 0 0 16px orange }
+  button { pointer-events: auto; border: 1px solid #97e6ff38; background: #051933b3; border-radius: 9px; padding: 9px 13px; cursor: pointer; color: inherit; font: inherit; font-weight: 550; touch-action: manipulation }
+  button:hover, button:focus-visible { border-color: var(--ice); color: white }
+  button:focus-visible { outline: 2px solid var(--ice); outline-offset: 3px }
+  .controls, .levels { gap: 6px }
+  .levels { border-radius: 12px; padding: 3px; background: #041329b8; border: 1px solid #97e6ff38 }
+  .levels button { background: transparent; border-color: transparent; color: var(--muted); padding: 6px 11px }
+  .levels button:hover { color: white }
+  .levels button.active, .primary { color: #06202e; background: var(--ice) }
+  .stats { gap: 2.1vw }
+  .stats div { display: grid; font-size: 12px; color: var(--muted) }
+  .stats b { font-size: 19px; font-weight: 600; color: white }
+  .stats #hudStardust { color: var(--gold) }
+  aside { width: clamp(156px, 16vw, 216px); right: 3vw; top: 18%; padding: 15px; background: #03152bba; border: 1px solid #9fe5ff38; border-radius: 18px }
+  #radar { width: 100%; aspect-ratio: 1; margin: 12px auto; background: #071f35; border-radius: 5px }
+  .meter { justify-content: space-between; color: var(--muted); font-size: 13px }
+  .meter b { color: var(--ice) }
+  progress { display: block; width: 100%; height: 5px; border: 0; margin-top: 8px; accent-color: var(--ice) }
+  footer { inset: auto 0 0; padding: 24px 3vw; justify-content: space-between; gap: 12px; color: #bcd7e6; font-size: 14px; background: linear-gradient(transparent,#021021) }
+  footer strong { color: var(--ice); font-weight: 600 }
+  #notice { top: 13%; left: 50%; transform: translateX(-50%); text-align: center; font-weight: 600; color: var(--gold); text-shadow: 0 1px 4px #000 }
+  .touch { display: none }
+  dialog { color: inherit; border: 1px solid #76e4f188; padding: 32px; border-radius: 20px; width: min(90vw,420px); text-align: center; background: #071e36 }
+  dialog::backdrop { background: #010916c9 }
+  dialog h2 { font: 32px Georgia, serif }
+  dialog p { margin: 16px auto; color: var(--muted) }
+  #victoryRank { font: 64px Georgia, serif; color: var(--gold) }
+  dialog .levels { justify-content: center; margin-top: 16px }
+  @media (max-width: 1000px) {
+    header { flex-wrap: wrap; gap: 9px; padding: 12px 3vw }
+    .stats { order: 4; justify-content: space-around; width: 100% }
+    aside { top: auto; bottom: 16px; width: 124px; padding: 9px }
+    footer { right: 142px; flex-direction: column; align-items: start }
+    #notice { top: 20% }
+  }
+  @media (max-width: 650px) {
+    body { font-size: 13px }
+    header .levels { order: 3; width: 100%; justify-content: space-evenly }
+    header .levels button { flex: 1 }
+    .stats b { font-size: 16px }
+    button { padding: 7px 10px }
+    #notice { top: 24%; width: 94% }
+    footer { font-size: 12px; padding: 16px 4vw }
+    .desktop { display: none }
+    .touch { display: block }
+    .meter { font-size: 12px }
+    #radar { margin: 6px auto }
+  }
+  @media (pointer: coarse) { .desktop { display: none } .touch { display: block } }
+  @media (max-height: 550px) {
+    header { gap: 5px; padding: 5px 2vw; font-size: 12px }
+    header button, .levels button { padding: 4px 7px }
+    .stats div { display: flex; align-items: baseline; gap: 5px }
+    .stats b { font-size: 14px }
+    aside { bottom: 6px; width: 105px; padding: 6px }
+    #radar { margin: 4px auto }
+    .meter { font-size: 10px }
+    footer { font-size: 12px; padding: 8px 2vw }
+    footer p + p { display: none }
+    #notice { top: auto; bottom: 10% }
+    dialog { padding: 12px }
+    dialog p { margin: 5px auto }
+  }
+</style>
 </head>
 <body>
-  <canvas id="gameCanvas"></canvas>
-
-  <header class="hud-top">
-    <div class="brand-group">
-      <div class="brand-title">
-        <span class="brand-dot"></span>
-        <span>NOCTILUME</span>
-      </div>
-      <div class="diff-pills" role="group" aria-label="Difficulty">
-        <button class="diff-btn" data-diff="shallow" title="Shortcut: 1">1 Shallow</button>
-        <button class="diff-btn active" data-diff="trench" title="Shortcut: 2">2 Trench</button>
-        <button class="diff-btn" data-diff="abyss" title="Shortcut: 3">3 Abyss</button>
-      </div>
-    </div>
-
-    <div class="stats-group">
-      <div class="stat-item stat-desktop-hide">
-        <span class="stat-label">Depth</span>
-        <span class="stat-value cyan" id="hudDepth">1/3</span>
-      </div>
-      <div class="stat-item">
-        <span class="stat-label">Time</span>
-        <span class="stat-value" id="hudTime">00:00.0</span>
-      </div>
-      <div class="stat-item">
-        <span class="stat-label">Steps</span>
-        <span class="stat-value" id="hudSteps">0</span>
-      </div>
-      <div class="stat-item stat-desktop-hide">
-        <span class="stat-label">Stardust</span>
-        <span class="stat-value gold" id="hudStardust">0/15</span>
-      </div>
-      <div class="stat-item">
-        <span class="stat-label">Score</span>
-        <span class="stat-value" id="hudScore">0</span>
-      </div>
-    </div>
-
-    <div class="actions-group">
-      <button class="icon-btn" id="btnRestart" title="Restart (R)">Restart</button>
-      <button class="icon-btn" id="btnMute" title="Mute / Unmute (M)">Sound: On</button>
-    </div>
-  </header>
-
-  <div class="toast-banner" id="toastBanner"></div>
-
-  <div class="hud-bottom">
-    <strong>WASD / Arrows</strong> Move &nbsp;·&nbsp; <strong>Click Explored</strong> Auto-Path &nbsp;·&nbsp; <strong>1 / 2 / 3</strong> Depth &nbsp;·&nbsp; <strong>R</strong> Restart &nbsp;·&nbsp; <strong>M</strong> Sound
+<canvas id="gameCanvas" aria-label="Underwater maze. Guide the lantern bird to the turquoise beacon."></canvas>
+<header>
+  <h1>Noctilume</h1>
+  <div class="levels" role="group" aria-label="Difficulty">
+    <button data-diff="shallow" title="1">Shallow</button>
+    <button data-diff="trench" title="2">Trench</button>
+    <button data-diff="abyss" title="3">Abyss</button>
   </div>
-
-  <div class="modal-backdrop" id="victoryModal" role="dialog" aria-modal="true" aria-labelledby="victoryTitle">
-    <div class="victory-card">
-      <div class="victory-kicker">Beacon Reached</div>
-      <h2 class="victory-title" id="victoryTitle">Trench Cleared</h2>
-      <div class="rank-badge" id="victoryRank">S</div>
-      <div class="victory-grid">
-        <div class="v-metric">
-          <div class="v-metric-label">Total Score</div>
-          <div class="v-metric-value" id="vScore">0</div>
-        </div>
-        <div class="v-metric">
-          <div class="v-metric-label">Time</div>
-          <div class="v-metric-value" id="vTime">00:00.0</div>
-        </div>
-        <div class="v-metric">
-          <div class="v-metric-label">Stardust</div>
-          <div class="v-metric-value" id="vStardust">0/15</div>
-        </div>
-        <div class="v-metric">
-          <div class="v-metric-label">Steps</div>
-          <div class="v-metric-value" id="vSteps">0</div>
-        </div>
-      </div>
-      <div class="victory-actions">
-        <button class="primary-btn" id="btnPlayAgain">Play Again (R)</button>
-        <button class="secondary-btn" data-vdiff="shallow">Shallow</button>
-        <button class="secondary-btn" data-vdiff="trench">Trench</button>
-        <button class="secondary-btn" data-vdiff="abyss">Abyss</button>
-      </div>
-    </div>
+  <div class="stats">
+    <div>Time<b id="hudTime"></b></div><div>Steps<b id="hudSteps"></b></div>
+    <div>Stardust<b id="hudStardust"></b></div><div>Score<b id="hudScore"></b></div>
   </div>
+  <div class="controls"><button id="btnRestart" title="R">Restart</button><button id="btnMute" title="M">Sound on</button></div>
+</header>
+<aside aria-label="Dive radar">
+  <div class="meter">Layer <b id="hudDepth"></b></div>
+  <canvas id="radar" width="432" height="432" aria-label="Charted passages, player and beacon"></canvas>
+  <div class="meter">Mapped <b id="mapped"></b></div>
+  <progress id="coverage" max="100" aria-label="Explored area"></progress>
+</aside>
+<div id="notice" role="status"></div>
+<footer>
+  <p>Follow the <strong>◆ beacon</strong> to descend. Collect gold stars for points.</p>
+  <p class="desktop">WASD / arrows to move · Click a mapped tile to swim</p>
+  <p class="touch">Swipe to move · Tap a mapped tile to swim</p>
+</footer>
+<dialog id="victoryModal" aria-labelledby="victoryTitle">
+  <h2 id="victoryTitle"></h2><div id="victoryRank"></div><p id="results"></p>
+  <button id="btnPlayAgain" class="primary">Play again</button>
+  <div class="levels"><button data-diff="shallow">Shallow</button><button data-diff="trench">Trench</button><button data-diff="abyss">Abyss</button></div>
+</dialog>
+<script src="maze.js"></script>
+<script>
+(() => {
+  'use strict';
+  const levels = {
+    shallow: { label: 'Shallow', size: 15, layers: 2, stars: 4, vision: 4.2, par: 95 },
+    trench: { label: 'Trench', size: 21, layers: 3, stars: 5, vision: 3.5, par: 185 },
+    abyss: { label: 'Abyss', size: 27, layers: 3, stars: 8, vision: 2.8, par: 270 }
+  };
+  const byId = id => document.getElementById(id);
+  const canvas = byId('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  const radar = byId('radar').getContext('2d');
+  const victory = byId('victoryModal');
+  const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const keys = { arrowup: 0, w: 0, arrowright: 1, d: 1, arrowdown: 2, s: 2, arrowleft: 3, a: 3 };
+  const tau = Math.PI * 2;
+  const moveDuration = .13;
+  const sameCell = (a, b) => a.x === b.x && a.y === b.y;
+  const formatTime = seconds => [Math.floor(seconds / 60), Math.floor(seconds % 60)]
+    .map(n => String(n).padStart(2, '0')).join(':');
+  let audio;
+  let muted = false;
+  let noticeTimer;
 
-  <script>
-    (() => {
-      "use strict";
+  function announce(message) {
+    clearTimeout(noticeTimer);
+    byId('notice').textContent = message;
+    noticeTimer = setTimeout(() => { byId('notice').textContent = ''; }, 1800);
+  }
 
-      /* ======================================================================
-       * 1. Configuration & Constants
-       * ====================================================================== */
-      const DIFFICULTIES = {
-        shallow: {
-          key: "shallow",
-          label: "Shallow",
-          size: 15,
-          layers: 2,
-          vision: 4.2,
-          stardustTotal: 8,
-          parTimeSec: 95
-        },
-        trench: {
-          key: "trench",
-          label: "Trench",
-          size: 21,
-          layers: 3,
-          vision: 3.5,
-          stardustTotal: 15,
-          parTimeSec: 185
-        },
-        abyss: {
-          key: "abyss",
-          label: "Abyss",
-          size: 27,
-          layers: 3,
-          vision: 2.8,
-          stardustTotal: 24,
-          parTimeSec: 270
-        }
-      };
+  function sound(frequency, duration, volume = .06) {
+    if (muted || !audio) return;
+    const oscillator = audio.createOscillator();
+    const gain = audio.createGain();
+    oscillator.frequency.value = frequency;
+    const now = audio.currentTime;
+    gain.gain.setValueAtTime(volume, now);
+    gain.gain.exponentialRampToValueAtTime(.0001, now + duration);
+    oscillator.connect(gain).connect(audio.destination);
+    oscillator.start(now);
+    oscillator.stop(now + duration);
+  }
 
-      const WALL_N = 1;
-      const WALL_E = 2;
-      const WALL_S = 4;
-      const WALL_W = 8;
+  function enableAudio() {
+    if (muted || !window.AudioContext) return;
+    audio ??= new window.AudioContext();
+    if (audio.state === 'suspended') audio.resume();
+  }
 
-      const DIRS = [
-        { dx: 0, dy: -1, bit: WALL_N, opp: WALL_S },
-        { dx: 1, dy: 0, bit: WALL_E, opp: WALL_W },
-        { dx: 0, dy: 1, bit: WALL_S, opp: WALL_N },
-        { dx: -1, dy: 0, bit: WALL_W, opp: WALL_E }
-      ];
+  function toggleMute() {
+    muted = !muted;
+    byId('btnMute').textContent = muted ? 'Sound off' : 'Sound on';
+    enableAudio();
+    sound(660, .25);
+  }
 
-      /* ======================================================================
-       * 2. AudioEngine (WebAudio Procedural Synthesis, Zero Assets)
-       * ====================================================================== */
-      class AudioEngine {
-        constructor() {
-          this.ctx = null;
-          this.muted = false;
-        }
+  class Dive {
+    constructor() {
+      this.held = new Map();
+      this.startNewRun('trench');
+    }
 
-        ensureContext() {
-          if (this.muted) return null;
-          if (!this.ctx) {
-            const AudioCtx = window.AudioContext || window.webkitAudioContext;
-            if (!AudioCtx) return null;
-            this.ctx = new AudioCtx();
+    startNewRun(key) {
+      if (victory.open) victory.close();
+      this.diffKey = key;
+      this.cfg = levels[key];
+      const { size, stars, layers } = this.cfg;
+      this.runSeed = new URLSearchParams(window.location.search).get('seed') || Math.random().toString(36).slice(2);
+      this.layers = Array.from({ length: layers }, (_, i) => Maze.generate(size, stars, `${this.runSeed}:${key}:${i}`));
+      this.steps = this.score = this.collectedStardust = this.elapsed = 0;
+      this.won = false;
+      for (const button of document.querySelectorAll('[data-diff]')) {
+        const active = button.dataset.diff === key;
+        button.classList.toggle('active', active);
+        button.setAttribute('aria-pressed', active);
+      }
+      this.loadLayer(0);
+    }
+
+    loadLayer(index) {
+      this.layerIndex = index;
+      this.currentMaze = this.layers[index];
+      this.player = { ...this.currentMaze.start };
+      this.from = this.player;
+      const opening = Maze.directions.find(dir => !(this.currentMaze.walls[0][0] & dir.bit));
+      this.angle = Math.atan2(opening.dy, opening.dx);
+      this.travel = 0;
+      this.autoPath = [];
+      this.held.clear();
+      this.queued = null;
+      this.trail = [];
+      const { size } = this.cfg;
+      this.explored = Array.from({ length: size }, () => new Uint8Array(size));
+      this.seen = 0;
+      this.reveal();
+      this.hud();
+      announce(`${this.cfg.label} · Layer ${index + 1} of ${this.cfg.layers}`);
+    }
+
+    reveal() {
+      const { size, vision } = this.cfg;
+      const { x, y } = this.player;
+      for (let row = Math.max(0, Math.ceil(y - vision)); row <= Math.min(size - 1, y + vision); row++) {
+        for (let col = Math.max(0, Math.ceil(x - vision)); col <= Math.min(size - 1, x + vision); col++) {
+          if (!this.explored[row][col] && Math.hypot(col - x, row - y) <= vision) {
+            this.explored[row][col] = 1;
+            this.seen++;
           }
-          if (this.ctx.state === "suspended") {
-            this.ctx.resume().catch(() => {});
-          }
-          return this.ctx;
-        }
-
-        playStep() {
-          const ctx = this.ensureContext();
-          if (!ctx) return;
-          const now = ctx.currentTime;
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = "sine";
-          osc.frequency.setValueAtTime(190 + Math.random() * 28, now);
-          osc.frequency.exponentialRampToValueAtTime(110, now + 0.055);
-          gain.gain.setValueAtTime(0.05, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.start(now);
-          osc.stop(now + 0.065);
-        }
-
-        playBump() {
-          const ctx = this.ensureContext();
-          if (!ctx) return;
-          const now = ctx.currentTime;
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = "triangle";
-          osc.frequency.setValueAtTime(92, now);
-          osc.frequency.exponentialRampToValueAtTime(52, now + 0.07);
-          gain.gain.setValueAtTime(0.055, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.start(now);
-          osc.stop(now + 0.08);
-        }
-
-        playStardust(comboCount = 1) {
-          const ctx = this.ensureContext();
-          if (!ctx) return;
-          const notes = [523.25, 659.25, 783.99, 1046.5];
-          const baseShift = Math.min(comboCount - 1, 4) * 0.04;
-          const now = ctx.currentTime;
-          notes.forEach((freq, idx) => {
-            const osc = ctx.createOscillator();
-            const gain = ctx.createGain();
-            const t = now + idx * 0.042;
-            osc.type = "sine";
-            osc.frequency.setValueAtTime(freq * (1 + baseShift), t);
-            gain.gain.setValueAtTime(0.001, t);
-            gain.gain.linearRampToValueAtTime(0.08, t + 0.015);
-            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
-            osc.connect(gain);
-            gain.connect(ctx.destination);
-            osc.start(t);
-            osc.stop(t + 0.24);
-          });
-        }
-
-        playDescent() {
-          const ctx = this.ensureContext();
-          if (!ctx) return;
-          const now = ctx.currentTime;
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = "sine";
-          osc.frequency.setValueAtTime(420, now);
-          osc.frequency.exponentialRampToValueAtTime(140, now + 0.42);
-          gain.gain.setValueAtTime(0.001, now);
-          gain.gain.linearRampToValueAtTime(0.11, now + 0.05);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.start(now);
-          osc.stop(now + 0.46);
-        }
-
-        playVictory() {
-          const ctx = this.ensureContext();
-          if (!ctx) return;
-          const now = ctx.currentTime;
-          const chord = [261.63, 329.63, 392.0, 523.25, 659.25];
-          chord.forEach((freq, idx) => {
-            const osc = ctx.createOscillator();
-            const gain = ctx.createGain();
-            const t = now + idx * 0.07;
-            osc.type = idx % 2 === 0 ? "triangle" : "sine";
-            osc.frequency.setValueAtTime(freq, t);
-            gain.gain.setValueAtTime(0.001, t);
-            gain.gain.linearRampToValueAtTime(0.085, t + 0.04);
-            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.9);
-            osc.connect(gain);
-            gain.connect(ctx.destination);
-            osc.start(t);
-            osc.stop(t + 0.95);
-          });
         }
       }
+    }
 
-      /* ======================================================================
-       * 3. MazeGenerator (Recursive Backtracker + Loop Carving + Farthest Exit)
-       * ====================================================================== */
-      class MazeGenerator {
-        static generate(size, stardustCount) {
-          const walls = Array.from({ length: size }, () =>
-            new Uint8Array(size).fill(WALL_N | WALL_E | WALL_S | WALL_W)
-          );
-          const visited = Array.from({ length: size }, () => new Uint8Array(size));
+    hud() {
+      this.radarDirty = true;
+      const { layers, stars, size } = this.cfg;
+      byId('hudTime').textContent = formatTime(this.elapsed);
+      byId('hudSteps').textContent = this.steps;
+      byId('hudStardust').textContent = `${this.collectedStardust} / ${stars * layers}`;
+      byId('hudScore').textContent = this.score;
+      byId('hudDepth').textContent = `${this.layerIndex + 1} / ${layers}`;
+      const percent = Math.floor(100 * this.seen / (size * size));
+      byId('mapped').textContent = `${percent}%`;
+      byId('coverage').value = percent;
+    }
 
-          const startX = 0;
-          const startY = 0;
-          const stack = [[startX, startY]];
-          visited[startY][startX] = 1;
+    steer(index) {
+      this.autoPath = [];
+      this.queued = Maze.directions[index];
+    }
 
-          while (stack.length > 0) {
-            const [cx, cy] = stack[stack.length - 1];
-            const candidates = [];
-            for (const d of DIRS) {
-              const nx = cx + d.dx;
-              const ny = cy + d.dy;
-              if (nx >= 0 && nx < size && ny >= 0 && ny < size && !visited[ny][nx]) {
-                candidates.push({ nx, ny, d });
-              }
-            }
-            if (candidates.length === 0) {
-              stack.pop();
-            } else {
-              const pick = candidates[Math.floor(Math.random() * candidates.length)];
-              walls[cy][cx] &= ~pick.d.bit;
-              walls[pick.ny][pick.nx] &= ~pick.d.opp;
-              visited[pick.ny][pick.nx] = 1;
-              stack.push([pick.nx, pick.ny]);
-            }
-          }
+    navigate(x, y) {
+      if (this.won) return;
+      this.queued = null;
+      this.held.clear();
+      const path = Maze.route(this.currentMaze, this.explored, this.player.x, this.player.y, x, y);
+      this.autoPath = path || [];
+      if (!path) announce(this.explored[y]?.[x] ? 'Explore a connecting passage first' : 'That tile is still in the fog');
+    }
 
-          // Carve ~8% extra loops for tactical multi-path decisions
-          const loopBudget = Math.max(2, Math.floor(size * size * 0.065));
-          let carved = 0;
-          let attempts = 0;
-          while (carved < loopBudget && attempts < loopBudget * 10) {
-            attempts++;
-            const x = Math.floor(Math.random() * size);
-            const y = Math.floor(Math.random() * size);
-            const d = DIRS[Math.floor(Math.random() * DIRS.length)];
-            const nx = x + d.dx;
-            const ny = y + d.dy;
-            if (nx >= 0 && nx < size && ny >= 0 && ny < size && (walls[y][x] & d.bit)) {
-              walls[y][x] &= ~d.bit;
-              walls[ny][nx] &= ~d.opp;
-              carved++;
-            }
-          }
-
-          // Pick exit as the BFS-farthest cell from (0, 0)
-          const dist = Array.from({ length: size }, () => new Int32Array(size).fill(-1));
-          const q = [[startX, startY]];
-          dist[startY][startX] = 0;
-          let head = 0;
-          let exitX = size - 1;
-          let exitY = size - 1;
-          let maxDist = 0;
-
-          while (head < q.length) {
-            const [cx, cy] = q[head++];
-            const cd = dist[cy][cx];
-            if (cd > maxDist) {
-              maxDist = cd;
-              exitX = cx;
-              exitY = cy;
-            }
-            for (const d of DIRS) {
-              if ((walls[cy][cx] & d.bit) === 0) {
-                const nx = cx + d.dx;
-                const ny = cy + d.dy;
-                if (dist[ny][nx] === -1) {
-                  dist[ny][nx] = cd + 1;
-                  q.push([nx, ny]);
-                }
-              }
-            }
-          }
-
-          // Place stardust evenly away from start/exit
-          const pool = [];
-          for (let y = 0; y < size; y++) {
-            for (let x = 0; x < size; x++) {
-              if ((x === startX && y === startY) || (x === exitX && y === exitY)) continue;
-              if (dist[y][x] >= 3) pool.push({ x, y, d: dist[y][x] });
-            }
-          }
-          // Shuffle pool
-          for (let i = pool.length - 1; i > 0; i--) {
-            const j = Math.floor(Math.random() * (i + 1));
-            [pool[i], pool[j]] = [pool[j], pool[i]];
-          }
-
-          const stardust = [];
-          for (const cell of pool) {
-            if (stardust.length >= stardustCount) break;
-            const tooClose = stardust.some(
-              (s) => Math.abs(s.x - cell.x) + Math.abs(s.y - cell.y) < 3
-            );
-            if (!tooClose) {
-              stardust.push({ x: cell.x, y: cell.y, collected: false, phase: Math.random() * Math.PI * 2 });
-            }
-          }
-          // Fallback if spacing was too strict
-          for (const cell of pool) {
-            if (stardust.length >= stardustCount) break;
-            if (!stardust.some((s) => s.x === cell.x && s.y === cell.y)) {
-              stardust.push({ x: cell.x, y: cell.y, collected: false, phase: Math.random() * Math.PI * 2 });
-            }
-          }
-
-          return {
-            size,
-            walls,
-            start: { x: startX, y: startY },
-            exit: { x: exitX, y: exitY },
-            stardust
-          };
-        }
+    update(dt) {
+      if (this.won) return;
+      if (this.steps || this.travel) {
+        const previous = Math.floor(this.elapsed);
+        this.elapsed += dt;
+        if (Math.floor(this.elapsed) !== previous) byId('hudTime').textContent = formatTime(this.elapsed);
       }
-
-      /* ======================================================================
-       * 4. PathFinder (Strict Explored-Only BFS: Never Crosses Fog!)
-       * ====================================================================== */
-      class PathFinder {
-        static findExploredPath(maze, explored, startX, startY, targetX, targetY) {
-          const size = maze.size;
-          if (
-            targetX < 0 || targetX >= size ||
-            targetY < 0 || targetY >= size ||
-            !explored[targetY][targetX]
-          ) {
-            return null;
-          }
-          if (startX === targetX && startY === targetY) return [];
-
-          const parent = Array.from({ length: size }, () => new Array(size).fill(null));
-          const visited = Array.from({ length: size }, () => new Uint8Array(size));
-          const q = [[startX, startY]];
-          visited[startY][startX] = 1;
-          let head = 0;
-          let found = false;
-
-          while (head < q.length) {
-            const [cx, cy] = q[head++];
-            if (cx === targetX && cy === targetY) {
-              found = true;
-              break;
-            }
-            for (const d of DIRS) {
-              if ((maze.walls[cy][cx] & d.bit) === 0) {
-                const nx = cx + d.dx;
-                const ny = cy + d.dy;
-                if (
-                  nx >= 0 && nx < size &&
-                  ny >= 0 && ny < size &&
-                  !visited[ny][nx] &&
-                  explored[ny][nx]
-                ) {
-                  visited[ny][nx] = 1;
-                  parent[ny][nx] = [cx, cy];
-                  q.push([nx, ny]);
-                }
-              }
-            }
-          }
-
-          if (!found) return null;
-          const path = [];
-          let cur = [targetX, targetY];
-          while (cur[0] !== startX || cur[1] !== startY) {
-            path.push({ x: cur[0], y: cur[1] });
-            cur = parent[cur[1]][cur[0]];
-          }
-          path.reverse();
-          return path;
-        }
+      if (this.travel > 0) {
+        this.travel = Math.max(0, this.travel - dt);
+        if (this.travel > 0) return;
+        this.arrive();
+        return;
       }
-
-      /* ======================================================================
-       * 5. ParticleSystem (Pickup Bursts, Player Trail, Floating +100, Ambient)
-       * ====================================================================== */
-      class ParticleSystem {
-        constructor() {
-          this.particles = [];
-          this.floatingTexts = [];
-          this.ambient = Array.from({ length: 48 }, () => ({
-            nx: Math.random(),
-            ny: Math.random(),
-            r: 0.7 + Math.random() * 1.6,
-            alpha: 0.08 + Math.random() * 0.22,
-            vx: (Math.random() - 0.5) * 0.008,
-            vy: -0.004 - Math.random() * 0.01
-          }));
-        }
-
-        emitBurst(wx, wy, color = "#fbbf24", count = 20) {
-          for (let i = 0; i < count; i++) {
-            const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.35;
-            const speed = 1.6 + Math.random() * 3.8;
-            this.particles.push({
-              x: wx,
-              y: wy,
-              vx: Math.cos(angle) * speed,
-              vy: Math.sin(angle) * speed,
-              life: 0.45 + Math.random() * 0.35,
-              maxLife: 0.8,
-              size: 2.2 + Math.random() * 3.2,
-              color
-            });
-          }
-        }
-
-        emitTrail(wx, wy) {
-          this.particles.push({
-            x: wx + (Math.random() - 0.5) * 0.14,
-            y: wy + (Math.random() - 0.5) * 0.14,
-            vx: (Math.random() - 0.5) * 0.25,
-            vy: (Math.random() - 0.5) * 0.25,
-            life: 0.35,
-            maxLife: 0.35,
-            size: 2.8,
-            color: "#38bdf8"
-          });
-        }
-
-        emitFloatingText(wx, wy, text, color = "#fde68a") {
-          this.floatingTexts.push({
-            x: wx,
-            y: wy - 0.2,
-            vy: -1.3,
-            text,
-            color,
-            life: 0.95,
-            maxLife: 0.95
-          });
-        }
-
-        update(dt) {
-          for (const a of this.ambient) {
-            a.nx = (a.nx + a.vx * dt + 1) % 1;
-            a.ny = (a.ny + a.vy * dt + 1) % 1;
-          }
-
-          for (let i = this.particles.length - 1; i >= 0; i--) {
-            const p = this.particles[i];
-            p.x += p.vx * dt;
-            p.y += p.vy * dt;
-            p.vx *= Math.pow(0.08, dt);
-            p.vy *= Math.pow(0.08, dt);
-            p.life -= dt;
-            if (p.life <= 0) this.particles.splice(i, 1);
-          }
-
-          for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
-            const ft = this.floatingTexts[i];
-            ft.y += ft.vy * dt;
-            ft.life -= dt;
-            if (ft.life <= 0) this.floatingTexts.splice(i, 1);
-          }
-        }
-
-        clearTransient() {
-          this.particles.length = 0;
-          this.floatingTexts.length = 0;
-        }
+      const { x, y } = this.player;
+      const next = this.autoPath.shift();
+      let direction = this.queued;
+      if (next) {
+        direction = Maze.directions.find(d => x + d.dx === next.x && y + d.dy === next.y);
+      } else if (!direction && this.held.size) {
+        direction = [...this.held.values()].at(-1);
       }
-
-      /* ======================================================================
-       * 6. GameController + CanvasRenderer
-       * ====================================================================== */
-      class NoctilumeGame {
-        constructor() {
-          this.canvas = document.getElementById("gameCanvas");
-          this.ctx = this.canvas.getContext("2d");
-          this.audio = new AudioEngine();
-          this.particles = new ParticleSystem();
-
-          this.hudDepth = document.getElementById("hudDepth");
-          this.hudTime = document.getElementById("hudTime");
-          this.hudSteps = document.getElementById("hudSteps");
-          this.hudStardust = document.getElementById("hudStardust");
-          this.hudScore = document.getElementById("hudScore");
-          this.btnRestart = document.getElementById("btnRestart");
-          this.btnMute = document.getElementById("btnMute");
-          this.toastBanner = document.getElementById("toastBanner");
-          this.victoryModal = document.getElementById("victoryModal");
-
-          this.diffKey = "trench";
-          this.heldKeys = new Set();
-          this.bufferedDir = null;
-          this.autoPath = [];
-          this.ripple = null;
-          this.toastTimer = null;
-          this.trailCooldown = 0;
-          this.lastFrameTime = performance.now();
-          this.facingAngle = 0;
-          this.alertTimer = 0;
-          this.bgCacheCanvas = document.createElement("canvas");
-          this.bgCacheW = 0;
-          this.bgCacheH = 0;
-
-          this.layout = {
-            originX: 0,
-            originY: 0,
-            cellSize: 32,
-            mazePx: 0,
-            miniX: 0,
-            miniY: 0,
-            miniSize: 160
-          };
-
-          this.bindEvents();
-          this.startNewRun("trench");
-          requestAnimationFrame((t) => this.loop(t));
-        }
-
-        bindEvents() {
-          window.addEventListener("resize", () => this.resizeCanvas());
-          this.resizeCanvas();
-
-          document.querySelectorAll(".diff-btn").forEach((btn) => {
-            btn.addEventListener("click", () => {
-              this.startNewRun(btn.dataset.diff);
-              btn.blur();
-            });
-          });
-
-          document.querySelectorAll("[data-vdiff]").forEach((btn) => {
-            btn.addEventListener("click", () => {
-              this.startNewRun(btn.dataset.vdiff);
-            });
-          });
-
-          this.btnRestart.addEventListener("click", () => {
-            this.startNewRun(this.diffKey);
-            this.btnRestart.blur();
-          });
-
-          document.getElementById("btnPlayAgain").addEventListener("click", () => {
-            this.startNewRun(this.diffKey);
-          });
-
-          this.btnMute.addEventListener("click", () => {
-            this.toggleMute();
-            this.btnMute.blur();
-          });
-
-          window.addEventListener("keydown", (e) => {
-            if (e.key === "1") { this.startNewRun("shallow"); return; }
-            if (e.key === "2") { this.startNewRun("trench"); return; }
-            if (e.key === "3") { this.startNewRun("abyss"); return; }
-            if (e.key === "r" || e.key === "R") { this.startNewRun(this.diffKey); return; }
-            if (e.key === "m" || e.key === "M") { this.toggleMute(); return; }
-
-            const dir = this.keyToDir(e.key);
-            if (dir) {
-              e.preventDefault();
-              this.heldKeys.add(e.key.toLowerCase());
-              this.bufferedDir = dir;
-              this.autoPath = [];
-            }
-          });
-
-          window.addEventListener("keyup", (e) => {
-            this.heldKeys.delete(e.key.toLowerCase());
-          });
-
-          this.canvas.addEventListener("click", (e) => {
-            if (this.won) return;
-            const rect = this.canvas.getBoundingClientRect();
-            const mx = e.clientX - rect.left;
-            const my = e.clientY - rect.top;
-            const gx = Math.floor((mx - this.layout.originX) / this.layout.cellSize);
-            const gy = Math.floor((my - this.layout.originY) / this.layout.cellSize);
-            const size = this.currentMaze.size;
-
-            if (gx < 0 || gx >= size || gy < 0 || gy >= size) return;
-
-            if (!this.explored[gy][gx]) {
-              this.ripple = { gx, gy, life: 0.45, color: "#fb7185" };
-              this.alertTimer = 1.4;
-              this.showToast("Unexplored fog — illuminate the path first");
-              return;
-            }
-
-            const startX = this.moving ? this.targetCell.x : this.player.x;
-            const startY = this.moving ? this.targetCell.y : this.player.y;
-            const path = PathFinder.findExploredPath(
-              this.currentMaze,
-              this.explored,
-              startX,
-              startY,
-              gx,
-              gy
-            );
-            if (path && path.length > 0) {
-              this.autoPath = path;
-              this.ripple = { gx, gy, life: 0.45, color: "#22d3ee" };
-            } else if (path && path.length === 0) {
-              this.autoPath = [];
-            } else {
-              this.ripple = { gx, gy, life: 0.45, color: "#fb7185" };
-              this.alertTimer = 1.0;
-            }
-          });
-        }
-
-        keyToDir(key) {
-          switch (key) {
-            case "ArrowUp": case "w": case "W": return DIRS[0];
-            case "ArrowRight": case "d": case "D": return DIRS[1];
-            case "ArrowDown": case "s": case "S": return DIRS[2];
-            case "ArrowLeft": case "a": case "A": return DIRS[3];
-            default: return null;
-          }
-        }
-
-        getActiveHeldDir() {
-          for (const k of this.heldKeys) {
-            const d = this.keyToDir(k);
-            if (d) return d;
-          }
-          return null;
-        }
-
-        toggleMute() {
-          this.audio.muted = !this.audio.muted;
-          this.btnMute.textContent = this.audio.muted ? "Sound: Off" : "Sound: On";
-          this.btnMute.classList.toggle("muted", this.audio.muted);
-        }
-
-        showToast(msg) {
-          this.toastBanner.textContent = msg;
-          this.toastBanner.classList.add("show");
-          if (this.toastTimer) clearTimeout(this.toastTimer);
-          this.toastTimer = setTimeout(() => {
-            this.toastBanner.classList.remove("show");
-          }, 2200);
-        }
-
-        resizeCanvas() {
-          const dpr = window.devicePixelRatio || 1;
-          const w = window.innerWidth;
-          const h = window.innerHeight;
-          this.canvas.width = Math.floor(w * dpr);
-          this.canvas.height = Math.floor(h * dpr);
-          this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        }
-
-        startNewRun(diffKey) {
-          this.diffKey = diffKey;
-          this.cfg = DIFFICULTIES[diffKey];
-
-          document.querySelectorAll(".diff-btn").forEach((b) => {
-            b.classList.toggle("active", b.dataset.diff === diffKey);
-          });
-          this.victoryModal.classList.remove("open");
-
-          // Split total stardust across layers
-          const perLayer = Math.floor(this.cfg.stardustTotal / this.cfg.layers);
-          let rem = this.cfg.stardustTotal % this.cfg.layers;
-          this.layers = [];
-          for (let i = 0; i < this.cfg.layers; i++) {
-            const count = perLayer + (rem > 0 ? 1 : 0);
-            if (rem > 0) rem--;
-            this.layers.push(MazeGenerator.generate(this.cfg.size, count));
-          }
-
-          this.layerIndex = 0;
-          this.elapsedMs = 0;
-          this.steps = 0;
-          this.collectedStardust = 0;
-          this.score = 0;
-          this.won = false;
-          this.timerStarted = false;
-          this.particles.clearTransient();
-
-          this.loadLayer(0);
-          this.updateHud();
-        }
-
-        loadLayer(idx) {
-          this.layerIndex = idx;
-          this.currentMaze = this.layers[idx];
-          const size = this.currentMaze.size;
-
-          this.explored = Array.from({ length: size }, () => new Uint8Array(size));
-          this.player = { x: this.currentMaze.start.x, y: this.currentMaze.start.y };
-          this.visualPos = { x: this.player.x, y: this.player.y };
-          this.swimTrail = [{ x: this.player.x + 0.5, y: this.player.y + 0.5 }];
-          this.moving = false;
-          this.moveProgress = 0;
-          this.fromCell = { ...this.player };
-          this.targetCell = { ...this.player };
-          this.autoPath = [];
-          this.bufferedDir = null;
-          this.facingX = 1;
-          this.facingAngle = 0;
-
-          this.revealAround(this.visualPos.x, this.visualPos.y);
-          if (idx === 0) {
-            this.showToast(`${this.cfg.label} · Layer 1/${this.cfg.layers}`);
-          } else {
-            this.showToast(`Descended to Layer ${idx + 1}/${this.cfg.layers}`);
-          }
-        }
-
-        revealAround(vx, vy) {
-          const size = this.currentMaze.size;
-          const r = this.cfg.vision;
-          const rSq = r * r;
-          const minX = Math.max(0, Math.floor(vx - r));
-          const maxX = Math.min(size - 1, Math.ceil(vx + r));
-          const minY = Math.max(0, Math.floor(vy - r));
-          const maxY = Math.min(size - 1, Math.ceil(vy + r));
-          for (let y = minY; y <= maxY; y++) {
-            for (let x = minX; x <= maxX; x++) {
-              const dx = x - vx;
-              const dy = y - vy;
-              if (dx * dx + dy * dy <= rSq) {
-                this.explored[y][x] = 1;
-              }
-            }
-          }
-        }
-
-        tryMoveDir(dir) {
-          const { x, y } = this.player;
-          if ((this.currentMaze.walls[y][x] & dir.bit) !== 0) {
-            return false;
-          }
-          const nx = x + dir.dx;
-          const ny = y + dir.dy;
-          if (nx < 0 || nx >= this.currentMaze.size || ny < 0 || ny >= this.currentMaze.size) {
-            return false;
-          }
-          if (!this.timerStarted) this.timerStarted = true;
-          this.moving = true;
-          this.moveProgress = 0;
-          this.fromCell = { x, y };
-          this.targetCell = { x: nx, y: ny };
-          if (dir.dx !== 0) this.facingX = dir.dx > 0 ? 1 : -1;
-          this.facingAngle = Math.atan2(dir.dy, dir.dx);
-          this.audio.playStep();
-          return true;
-        }
-
-        onArriveCell(x, y) {
-          this.player.x = x;
-          this.player.y = y;
-          this.steps++;
-          this.revealAround(x, y);
-
-          // Check stardust pickup
-          for (const star of this.currentMaze.stardust) {
-            if (!star.collected && star.x === x && star.y === y) {
-              star.collected = true;
-              this.collectedStardust++;
-              this.score += 100;
-              this.audio.playStardust(this.collectedStardust);
-              this.particles.emitBurst(x + 0.5, y + 0.5, "#fbbf24", 22);
-              this.particles.emitFloatingText(x + 0.5, y + 0.5, "+100", "#fde68a");
-            }
-          }
-
-          // Check exit / descent gate
-          if (x === this.currentMaze.exit.x && y === this.currentMaze.exit.y) {
-            if (this.layerIndex < this.cfg.layers - 1) {
-              this.score += 250;
-              this.audio.playDescent();
-              this.particles.clearTransient();
-              this.loadLayer(this.layerIndex + 1);
-            } else {
-              this.finishVictory();
-            }
-          }
-        }
-
-        finishVictory() {
-          this.won = true;
-          this.autoPath = [];
-          this.audio.playVictory();
-
-          const timeSec = this.elapsedMs / 1000;
-          const timeBonus = Math.max(0, Math.round((this.cfg.parTimeSec - timeSec) * 8));
-          const completionBonus = 500;
-          this.score += completionBonus + timeBonus;
-
-          const dustRatio = this.collectedStardust / this.cfg.stardustTotal;
-          let rank = "B";
-          if (dustRatio >= 0.8 && timeSec <= this.cfg.parTimeSec) {
-            rank = "S";
-          } else if (dustRatio >= 0.5 || timeSec <= this.cfg.parTimeSec * 1.15) {
-            rank = "A";
-          }
-
-          const rankEl = document.getElementById("victoryRank");
-          rankEl.textContent = rank;
-          rankEl.className = "rank-badge" + (rank === "A" ? " rank-a" : rank === "B" ? " rank-b" : "");
-
-          document.getElementById("victoryTitle").textContent = `${this.cfg.label} Cleared`;
-          document.getElementById("vScore").textContent = String(this.score);
-          document.getElementById("vTime").textContent = this.formatTime(this.elapsedMs);
-          document.getElementById("vStardust").textContent = `${this.collectedStardust}/${this.cfg.stardustTotal}`;
-          document.getElementById("vSteps").textContent = String(this.steps);
-
-          this.updateHud();
-          this.victoryModal.classList.add("open");
-        }
-
-        formatTime(ms) {
-          const totalSec = ms / 1000;
-          const mins = Math.floor(totalSec / 60);
-          const secs = Math.floor(totalSec % 60);
-          const tenths = Math.floor((ms % 1000) / 100);
-          return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}.${tenths}`;
-        }
-
-        updateHud() {
-          this.hudDepth.textContent = `${this.layerIndex + 1}/${this.cfg.layers}`;
-          this.hudTime.textContent = this.formatTime(this.elapsedMs);
-          this.hudSteps.textContent = String(this.steps);
-          this.hudStardust.textContent = `${this.collectedStardust}/${this.cfg.stardustTotal}`;
-          this.hudScore.textContent = String(this.score);
-        }
-
-        update(dt, nowSec) {
-          this.particles.update(dt);
-          if (this.alertTimer > 0) this.alertTimer = Math.max(0, this.alertTimer - dt);
-          if (this.ripple) {
-            this.ripple.life -= dt;
-            if (this.ripple.life <= 0) this.ripple = null;
-          }
-
-          if (this.won) return;
-
-          if (this.timerStarted) {
-            this.elapsedMs += dt * 1000;
-          }
-
-          if (this.moving) {
-            const moveSpeed = 9.2; // cells per second (~108ms per step)
-            this.moveProgress += dt * moveSpeed;
-
-            this.trailCooldown -= dt;
-            if (this.trailCooldown <= 0) {
-              this.particles.emitTrail(this.visualPos.x + 0.5, this.visualPos.y + 0.5);
-              this.trailCooldown = 0.032;
-            }
-
-            if (this.moveProgress >= 1) {
-              this.moving = false;
-              this.moveProgress = 0;
-              this.visualPos.x = this.targetCell.x;
-              this.visualPos.y = this.targetCell.y;
-              this.onArriveCell(this.targetCell.x, this.targetCell.y);
-            } else {
-              const t = this.moveProgress;
-              this.visualPos.x = this.fromCell.x + (this.targetCell.x - this.fromCell.x) * t;
-              this.visualPos.y = this.fromCell.y + (this.targetCell.y - this.fromCell.y) * t;
-              this.revealAround(this.visualPos.x, this.visualPos.y);
-            }
-
-            if (!this.swimTrail) this.swimTrail = [];
-            const head = this.swimTrail[this.swimTrail.length - 1];
-            const nx = this.visualPos.x + 0.5;
-            const ny = this.visualPos.y + 0.5;
-            if (!head || Math.hypot(nx - head.x, ny - head.y) > 0.14) {
-              this.swimTrail.push({ x: nx, y: ny });
-              if (this.swimTrail.length > 18) this.swimTrail.shift();
-            }
-          }
-
-          if (!this.moving && !this.won) {
-            if (this.bufferedDir) {
-              const moved = this.tryMoveDir(this.bufferedDir);
-              if (!moved) {
-                this.audio.playBump();
-              }
-              this.bufferedDir = null;
-            } else {
-              const held = this.getActiveHeldDir();
-              if (held) {
-                this.tryMoveDir(held);
-              } else if (this.autoPath.length > 0) {
-                const next = this.autoPath[0];
-                const dx = next.x - this.player.x;
-                const dy = next.y - this.player.y;
-                const dir = DIRS.find((d) => d.dx === dx && d.dy === dy);
-                if (dir && this.tryMoveDir(dir)) {
-                  this.autoPath.shift();
-                } else {
-                  this.autoPath = [];
-                }
-              }
-            }
-          }
-
-          this.updateHud();
-        }
-
-        computeLayout() {
-          const w = window.innerWidth;
-          const h = window.innerHeight;
-          const topPad = 100;
-          const hasLeft = w >= 1120;
-          const hasRight = w > 860;
-          const bottomPad = hasLeft ? 24 : 56;
-          const sidePad = 24;
-          const miniSize = Math.min(224, Math.max(145, Math.floor(Math.min(w, h) * 0.23)));
-          const leftW = hasLeft ? Math.min(228, Math.max(188, Math.floor(w * 0.165))) : 0;
-          const leftReserve = hasLeft ? leftW + 26 : 0;
-          const rightReserve = hasRight ? miniSize + 26 : 0;
-          const availW = Math.max(200, w - sidePad * 2 - leftReserve - rightReserve);
-          const availH = Math.max(200, h - topPad - bottomPad);
-          const size = this.currentMaze.size;
-          const cellSize = Math.max(14, Math.floor(Math.min(availW, availH) / size));
-          const mazePx = cellSize * size;
-
-          const centerStart = leftReserve + sidePad;
-          const centerSpan = Math.max(mazePx, w - leftReserve - rightReserve - sidePad * 2);
-          const originX = Math.floor(centerStart + (centerSpan - mazePx) / 2);
-          const originY = Math.floor(topPad + (availH - mazePx) / 2);
-
-          this.layout = {
-            originX,
-            originY,
-            cellSize,
-            mazePx,
-            leftX: 18,
-            leftY: topPad,
-            leftW,
-            hasLeft,
-            miniX: w - miniSize - 18,
-            miniY: topPad,
-            miniSize
-          };
-        }
-
-        buildBackdropCache(w, h) {
-          this.bgCacheW = w;
-          this.bgCacheH = h;
-          const c = this.bgCacheCanvas;
-          c.width = w;
-          c.height = h;
-          const bctx = c.getContext("2d");
-
-          // Layer 1: Luminous deep-ocean radial gradient
-          const bgGrad = bctx.createRadialGradient(w * 0.48, h * 0.42, 40, w * 0.5, h * 0.5, Math.max(w, h) * 0.8);
-          bgGrad.addColorStop(0, "#102a52");
-          bgGrad.addColorStop(0.5, "#081834");
-          bgGrad.addColorStop(1, "#030712");
-          bctx.fillStyle = bgGrad;
-          bctx.fillRect(0, 0, w, h);
-
-          // Volumetric light shafts from ocean surface
-          bctx.save();
-          for (let s = 0; s < 4; s++) {
-            const sx = w * (0.2 + s * 0.22);
-            const shaftGrad = bctx.createLinearGradient(sx, 0, sx + 120, h * 0.78);
-            shaftGrad.addColorStop(0, s % 2 === 0 ? "rgba(56, 189, 248, 0.05)" : "rgba(52, 211, 153, 0.035)");
-            shaftGrad.addColorStop(1, "rgba(4, 8, 20, 0)");
-            bctx.fillStyle = shaftGrad;
-            bctx.beginPath();
-            bctx.moveTo(sx - 35, 0);
-            bctx.lineTo(sx + 55, 0);
-            bctx.lineTo(sx + 210, h * 0.85);
-            bctx.lineTo(sx + 20, h * 0.85);
-            bctx.closePath();
-            bctx.fill();
-          }
-          bctx.restore();
-
-          // Bathymetric sonar contour arcs (very subtle architectural depth)
-          bctx.save();
-          bctx.strokeStyle = "rgba(56, 189, 248, 0.055)";
-          bctx.lineWidth = 1;
-          for (let i = 1; i <= 6; i++) {
-            bctx.beginPath();
-            bctx.arc(w * 0.5, h * 0.52, Math.min(w, h) * (0.15 * i), 0, Math.PI * 2);
-            bctx.stroke();
-          }
-          bctx.restore();
-
-          // Layer 2: Pre-rendered bioluminescent coral / kelp silhouettes around edges
-          let seed = 1337;
-          const rand = () => {
-            seed = (seed * 16807) % 2147483647;
-            return (seed - 1) / 2147483646;
-          };
-
-          const floraColors = [
-            "rgba(34, 211, 238, 0.095)",
-            "rgba(52, 211, 153, 0.08)",
-            "rgba(167, 139, 250, 0.085)",
-            "rgba(56, 189, 248, 0.075)"
-          ];
-          const tipColors = [
-            "rgba(103, 232, 249, 0.22)",
-            "rgba(110, 231, 183, 0.20)",
-            "rgba(196, 181, 253, 0.20)",
-            "rgba(125, 211, 252, 0.18)"
-          ];
-
-          for (let i = 0; i < 36; i++) {
-            // Bias silhouettes toward outer margins & corners so they frame the maze
-            const edge = i % 4;
-            let fx, fy, baseAngle;
-            if (edge === 0) {
-              fx = rand() * w;
-              fy = h * (0.86 + rand() * 0.16);
-              baseAngle = -Math.PI / 2 + (rand() - 0.5) * 0.5;
-            } else if (edge === 1) {
-              fx = rand() * w;
-              fy = h * (rand() * 0.12);
-              baseAngle = Math.PI / 2 + (rand() - 0.5) * 0.5;
-            } else if (edge === 2) {
-              fx = w * (rand() * 0.18);
-              fy = rand() * h;
-              baseAngle = (rand() - 0.5) * 0.7;
-            } else {
-              fx = w * (0.82 + rand() * 0.18);
-              fy = rand() * h;
-              baseAngle = Math.PI + (rand() - 0.5) * 0.7;
-            }
-
-            const branches = 3 + Math.floor(rand() * 5);
-            const stemLen = 46 + rand() * 96;
-            bctx.save();
-            bctx.translate(fx, fy);
-            bctx.strokeStyle = floraColors[i % floraColors.length];
-            bctx.lineCap = "round";
-
-            for (let b = 0; b < branches; b++) {
-              const ang = baseAngle + (b - (branches - 1) / 2) * 0.32 + (rand() - 0.5) * 0.16;
-              const len = stemLen * (0.65 + rand() * 0.5);
-              const ex = Math.cos(ang) * len;
-              const ey = Math.sin(ang) * len;
-              const cx = Math.cos(ang - 0.25) * len * 0.55;
-              const cy = Math.sin(ang - 0.25) * len * 0.55;
-
-              bctx.lineWidth = 2.5 + rand() * 4.2;
-              bctx.beginPath();
-              bctx.moveTo(0, 0);
-              bctx.quadraticCurveTo(cx, cy, ex, ey);
-              bctx.stroke();
-
-              // Bioluminescent polyp tip
-              bctx.fillStyle = tipColors[i % tipColors.length];
-              bctx.beginPath();
-              bctx.arc(ex, ey, 3 + rand() * 4.5, 0, Math.PI * 2);
-              bctx.fill();
-            }
-            bctx.restore();
-          }
-        }
-
-        render(nowSec) {
-          this.computeLayout();
-          const ctx = this.ctx;
-          const w = window.innerWidth;
-          const h = window.innerHeight;
-          const { originX, originY, cellSize, mazePx } = this.layout;
-          const size = this.currentMaze.size;
-
-          // 1. 3-Layer Deep-Sea Background (Offscreen Cached + Live Caustics)
-          if (this.bgCacheW !== w || this.bgCacheH !== h) {
-            this.buildBackdropCache(w, h);
-          }
-          ctx.drawImage(this.bgCacheCanvas, 0, 0, w, h);
-
-          // Layer 3: Two slow drifting water-surface caustic light lobes
-          ctx.save();
-          ctx.globalCompositeOperation = "screen";
-          for (let cIdx = 0; cIdx < 2; cIdx++) {
-            const ang = nowSec * (cIdx === 0 ? 0.14 : -0.11) + cIdx * 2.1;
-            const lx = w * (0.45 + Math.cos(ang) * 0.22);
-            const ly = h * (0.48 + Math.sin(ang * 0.8) * 0.18);
-            const rad = Math.max(w, h) * (cIdx === 0 ? 0.42 : 0.34);
-            const caustic = ctx.createRadialGradient(lx, ly, 10, lx, ly, rad);
-            caustic.addColorStop(0, cIdx === 0 ? "rgba(34, 211, 238, 0.055)" : "rgba(167, 139, 250, 0.045)");
-            caustic.addColorStop(1, "rgba(0, 0, 0, 0)");
-            ctx.fillStyle = caustic;
-            ctx.beginPath();
-            ctx.arc(lx, ly, rad, 0, Math.PI * 2);
-            ctx.fill();
-          }
-          ctx.restore();
-
-          // Ambient drifting motes
-          for (const a of this.particles.ambient) {
-            ctx.fillStyle = `rgba(186, 230, 253, ${a.alpha})`;
-            ctx.beginPath();
-            ctx.arc(a.nx * w, a.ny * h, a.r, 0, Math.PI * 2);
-            ctx.fill();
-          }
-
-          // Subtle sonar rings around player
-          const pxScreen = originX + (this.visualPos.x + 0.5) * cellSize;
-          const pyScreen = originY + (this.visualPos.y + 0.5) * cellSize;
-          ctx.save();
-          ctx.strokeStyle = "rgba(56, 189, 248, 0.08)";
-          ctx.lineWidth = 1;
-          for (let ring = 1; ring <= 3; ring++) {
-            const rad = ((nowSec * 28 + ring * 90) % 270) + 20;
-            ctx.beginPath();
-            ctx.arc(pxScreen, pyScreen, rad, 0, Math.PI * 2);
-            ctx.stroke();
-          }
-          ctx.restore();
-
-          // 2. Explored Floor & Luminous Seabed Texture
-          for (let y = 0; y < size; y++) {
-            for (let x = 0; x < size; x++) {
-              if (!this.explored[y][x]) continue;
-              const dist = Math.hypot(x - this.visualPos.x, y - this.visualPos.y);
-              const inVision = dist <= this.cfg.vision;
-              const cx = originX + x * cellSize;
-              const cy = originY + y * cellSize;
-
-              ctx.fillStyle = inVision ? "rgba(22, 58, 112, 0.76)" : "rgba(13, 33, 66, 0.54)";
-              ctx.fillRect(cx, cy, cellSize, cellSize);
-
-              ctx.strokeStyle = inVision ? "rgba(56, 189, 248, 0.19)" : "rgba(56, 189, 248, 0.08)";
-              ctx.lineWidth = 1;
-              ctx.strokeRect(cx + 0.5, cy + 0.5, cellSize - 1, cellSize - 1);
-
-              // Deterministic seabed micro-pebbles & bioluminescent spores
-              if (cellSize >= 16) {
-                const h1 = ((x * 73856093) ^ (y * 19349663)) >>> 0;
-                if ((h1 & 3) === 0) {
-                  const ox = ((h1 >> 3) % 60 + 20) / 100;
-                  const oy = ((h1 >> 9) % 60 + 20) / 100;
-                  ctx.fillStyle = inVision ? "rgba(103, 232, 249, 0.16)" : "rgba(56, 189, 248, 0.07)";
-                  ctx.beginPath();
-                  ctx.arc(cx + cellSize * ox, cy + cellSize * oy, 1.4, 0, Math.PI * 2);
-                  ctx.fill();
-                } else if (inVision) {
-                  ctx.fillStyle = "rgba(125, 211, 252, 0.11)";
-                  ctx.beginPath();
-                  ctx.arc(cx + cellSize * 0.5, cy + cellSize * 0.5, 1.1, 0, Math.PI * 2);
-                  ctx.fill();
-                }
-              }
-            }
-          }
-
-          // 2.5 Bioluminescent Swim Wake Ribbon
-          if (this.swimTrail && this.swimTrail.length > 1) {
-            ctx.save();
-            ctx.lineCap = "round";
-            ctx.lineJoin = "round";
-            for (let i = 1; i < this.swimTrail.length; i++) {
-              const p0 = this.swimTrail[i - 1];
-              const p1 = this.swimTrail[i];
-              const frac = i / this.swimTrail.length;
-              ctx.strokeStyle = `rgba(34, 211, 238, ${(frac * 0.34).toFixed(3)})`;
-              ctx.lineWidth = Math.max(1.5, cellSize * 0.18 * frac);
-              ctx.beginPath();
-              ctx.moveTo(originX + p0.x * cellSize, originY + p0.y * cellSize);
-              ctx.lineTo(originX + p1.x * cellSize, originY + p1.y * cellSize);
-              ctx.stroke();
-            }
-            ctx.restore();
-          }
-
-          // 3. Auto-path dashed trajectory
-          if (this.autoPath.length > 0) {
-            ctx.save();
-            ctx.strokeStyle = "rgba(167, 139, 250, 0.8)";
-            ctx.lineWidth = 2.5;
-            ctx.setLineDash([5, 5]);
-            ctx.lineDashOffset = -nowSec * 28;
-            ctx.beginPath();
-            ctx.moveTo(pxScreen, pyScreen);
-            for (const step of this.autoPath) {
-              ctx.lineTo(
-                originX + (step.x + 0.5) * cellSize,
-                originY + (step.y + 0.5) * cellSize
-              );
-            }
-            ctx.stroke();
-            ctx.restore();
-          }
-
-          // Click ripple
-          if (this.ripple) {
-            const rx = originX + (this.ripple.gx + 0.5) * cellSize;
-            const ry = originY + (this.ripple.gy + 0.5) * cellSize;
-            const p = 1 - this.ripple.life / 0.45;
-            ctx.save();
-            ctx.strokeStyle = this.ripple.color;
-            ctx.globalAlpha = Math.max(0, 1 - p);
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.arc(rx, ry, cellSize * (0.2 + p * 0.45), 0, Math.PI * 2);
-            ctx.stroke();
-            ctx.restore();
-          }
-
-          // 4. Stardust Crystals (only when explored)
-          for (const star of this.currentMaze.stardust) {
-            if (star.collected || !this.explored[star.y][star.x]) continue;
-            const dist = Math.hypot(star.x - this.visualPos.x, star.y - this.visualPos.y);
-            const inVision = dist <= this.cfg.vision;
-            const sx = originX + (star.x + 0.5) * cellSize;
-            const sy = originY + (star.y + 0.5) * cellSize;
-            const bob = Math.sin(nowSec * 3.4 + star.phase) * (cellSize * 0.06);
-            const rot = nowSec * 1.4 + star.phase;
-            const r = cellSize * 0.25;
-
-            ctx.save();
-            ctx.translate(sx, sy + bob);
-            ctx.rotate(rot);
-            ctx.globalAlpha = inVision ? 1 : 0.45;
-
-            const glow = ctx.createRadialGradient(0, 0, 1, 0, 0, r * 2.1);
-            glow.addColorStop(0, "rgba(251, 191, 36, 0.55)");
-            glow.addColorStop(1, "rgba(251, 191, 36, 0)");
-            ctx.fillStyle = glow;
-            ctx.beginPath();
-            ctx.arc(0, 0, r * 2.1, 0, Math.PI * 2);
-            ctx.fill();
-
-            ctx.fillStyle = "#fbbf24";
-            ctx.beginPath();
-            ctx.moveTo(0, -r);
-            ctx.lineTo(r * 0.72, 0);
-            ctx.lineTo(0, r);
-            ctx.lineTo(-r * 0.72, 0);
-            ctx.closePath();
-            ctx.fill();
-
-            ctx.fillStyle = "#fde68a";
-            ctx.beginPath();
-            ctx.moveTo(0, -r * 0.55);
-            ctx.lineTo(r * 0.36, 0);
-            ctx.lineTo(0, r * 0.55);
-            ctx.lineTo(-r * 0.36, 0);
-            ctx.closePath();
-            ctx.fill();
-            ctx.restore();
-          }
-
-          // 5. Exit Beacon / Descent Gate
-          const ex = this.currentMaze.exit.x;
-          const ey = this.currentMaze.exit.y;
-          const exScreen = originX + (ex + 0.5) * cellSize;
-          const eyScreen = originY + (ey + 0.5) * cellSize;
-          const exitExplored = this.explored[ey][ex] === 1;
-
-          if (exitExplored) {
-            ctx.save();
-            const pulse = 0.85 + Math.sin(nowSec * 4) * 0.15;
-            const rad = cellSize * 0.36 * pulse;
-
-            const bgGlow = ctx.createRadialGradient(exScreen, eyScreen, 2, exScreen, eyScreen, cellSize * 0.9);
-            bgGlow.addColorStop(0, "rgba(52, 211, 153, 0.55)");
-            bgGlow.addColorStop(0.55, "rgba(167, 139, 250, 0.22)");
-            bgGlow.addColorStop(1, "rgba(52, 211, 153, 0)");
-            ctx.fillStyle = bgGlow;
-            ctx.beginPath();
-            ctx.arc(exScreen, eyScreen, cellSize * 0.9, 0, Math.PI * 2);
-            ctx.fill();
-
-            ctx.strokeStyle = "#34d399";
-            ctx.lineWidth = 2.5;
-            ctx.beginPath();
-            ctx.arc(exScreen, eyScreen, rad, 0, Math.PI * 2);
-            ctx.stroke();
-
-            ctx.strokeStyle = "#a78bfa";
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.arc(exScreen, eyScreen, rad * 0.6, nowSec * 2, nowSec * 2 + Math.PI * 1.45);
-            ctx.stroke();
-
-            ctx.fillStyle = "#ecfdf5";
-            ctx.beginPath();
-            ctx.arc(exScreen, eyScreen, cellSize * 0.12, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.restore();
-          } else {
-            // Faint beacon pulse hint through deep fog
-            const faintPulse = 0.1 + 0.08 * Math.sin(nowSec * 2.5);
-            const beaconGlow = ctx.createRadialGradient(exScreen, eyScreen, 1, exScreen, eyScreen, cellSize * 1.4);
-            beaconGlow.addColorStop(0, `rgba(52, 211, 153, ${faintPulse})`);
-            beaconGlow.addColorStop(1, "rgba(52, 211, 153, 0)");
-            ctx.fillStyle = beaconGlow;
-            ctx.beginPath();
-            ctx.arc(exScreen, eyScreen, cellSize * 1.4, 0, Math.PI * 2);
-            ctx.fill();
-          }
-
-          // 6. Maze Walls (3-Pass Luminous Rock-Wall Structure: Aura + Cyan Body + Ice Core)
-          ctx.save();
-          ctx.lineCap = "round";
-
-          // Pass A: wide outer bioluminescent aura
-          ctx.strokeStyle = "rgba(34, 211, 238, 0.30)";
-          ctx.lineWidth = Math.max(6, cellSize * 0.24);
-          this.strokeExploredWalls(ctx, originX, originY, cellSize, size, false);
-
-          // Pass B: solid cyan body
-          ctx.strokeStyle = "#22d3ee";
-          ctx.lineWidth = Math.max(3, cellSize * 0.11);
-          this.strokeExploredWalls(ctx, originX, originY, cellSize, size, false);
-
-          // Pass C: crisp ice-white inner core
-          ctx.strokeStyle = "#e0f2fe";
-          ctx.lineWidth = Math.max(1.5, cellSize * 0.045);
-          this.strokeExploredWalls(ctx, originX, originY, cellSize, size, true);
-          ctx.restore();
-
-          // 7. Soft Fog-of-War Overlay & Vision Halo
-          for (let y = 0; y < size; y++) {
-            for (let x = 0; x < size; x++) {
-              const cx = originX + x * cellSize;
-              const cy = originY + y * cellSize;
-              if (!this.explored[y][x]) {
-                ctx.fillStyle = "rgba(4, 10, 24, 0.84)";
-                ctx.fillRect(cx, cy, cellSize + 0.5, cellSize + 0.5);
-              } else {
-                const dist = Math.hypot(x - this.visualPos.x, y - this.visualPos.y);
-                if (dist > this.cfg.vision) {
-                  const fade = Math.min(0.50, 0.20 + (dist - this.cfg.vision) * 0.14);
-                  ctx.fillStyle = `rgba(4, 10, 24, ${fade.toFixed(2)})`;
-                  ctx.fillRect(cx, cy, cellSize + 0.5, cellSize + 0.5);
-                }
-              }
-            }
-          }
-
-          // 7.5 Ghost sonar grid — faint structure visible through the fog
-          this.strokeGhostGrid(ctx, originX, originY, cellSize, mazePx, size, 0.08);
-
-          // Vision boundary soft violet-cyan halo
-          const visionPx = this.cfg.vision * cellSize;
-          const halo = ctx.createRadialGradient(pxScreen, pyScreen, visionPx * 0.55, pxScreen, pyScreen, visionPx * 1.15);
-          halo.addColorStop(0, "rgba(56, 189, 248, 0)");
-          halo.addColorStop(0.75, "rgba(167, 139, 250, 0.09)");
-          halo.addColorStop(1, "rgba(4, 8, 20, 0)");
-          ctx.fillStyle = halo;
-          ctx.beginPath();
-          ctx.arc(pxScreen, pyScreen, visionPx * 1.15, 0, Math.PI * 2);
-          ctx.fill();
-
-          // 8. Particles & Floating +100 Texts
-          for (const p of this.particles.particles) {
-            const alpha = Math.max(0, p.life / p.maxLife);
-            ctx.save();
-            ctx.globalAlpha = alpha;
-            ctx.fillStyle = p.color;
-            ctx.beginPath();
-            ctx.arc(originX + p.x * cellSize, originY + p.y * cellSize, p.size * alpha + 0.6, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.restore();
-          }
-
-          for (const ft of this.particles.floatingTexts) {
-            const alpha = Math.max(0, ft.life / ft.maxLife);
-            ctx.save();
-            ctx.globalAlpha = alpha;
-            ctx.font = `700 ${Math.max(14, Math.floor(cellSize * 0.48))}px ui-monospace, monospace`;
-            ctx.textAlign = "center";
-            ctx.fillStyle = ft.color;
-            ctx.shadowColor = "rgba(251, 191, 36, 0.65)";
-            ctx.shadowBlur = 10;
-            ctx.fillText(ft.text, originX + ft.x * cellSize, originY + ft.y * cellSize);
-            ctx.restore();
-          }
-
-          // 9. Player Glowing Bird
-          this.drawPlayerBird(ctx, pxScreen, pyScreen, cellSize, nowSec);
-
-          // 10. Outer Maze Viewport Bezel & Coordinate Ticks
-          ctx.save();
-          ctx.strokeStyle = "rgba(56, 189, 248, 0.34)";
-          ctx.lineWidth = 1.5;
-          ctx.strokeRect(originX - 1, originY - 1, mazePx + 2, mazePx + 2);
-
-          // Corner sonar brackets
-          const br = Math.min(18, cellSize * 0.75);
-          ctx.strokeStyle = "#38bdf8";
-          ctx.lineWidth = 2.2;
-          const corners = [
-            [originX - 4, originY - 4, 1, 1],
-            [originX + mazePx + 4, originY - 4, -1, 1],
-            [originX - 4, originY + mazePx + 4, 1, -1],
-            [originX + mazePx + 4, originY + mazePx + 4, -1, -1]
-          ];
-          for (const [cx, cy, sx, sy] of corners) {
-            ctx.beginPath();
-            ctx.moveTo(cx, cy + sy * br);
-            ctx.lineTo(cx, cy);
-            ctx.lineTo(cx + sx * br, cy);
-            ctx.stroke();
-          }
-
-          // Subtle coordinate ticks every 5 cells along top & left bezel
-          ctx.fillStyle = "rgba(148, 163, 184, 0.55)";
-          ctx.font = "600 9px ui-monospace, monospace";
-          ctx.textAlign = "center";
-          for (let i = 0; i <= size; i += 5) {
-            const tx = originX + i * cellSize;
-            const ty = originY + i * cellSize;
-            ctx.fillRect(tx - 0.5, originY - 5, 1, 4);
-            ctx.fillRect(originX - 5, ty - 0.5, 4, 1);
-          }
-          ctx.restore();
-
-          // 11. Left Dive Log & Proximity Sonar Panel (Desktop)
-          this.renderDiveLogPanel(nowSec);
-
-          // 12. Synced Minimap & Telemetry (Top-Right)
-          this.renderMinimap(nowSec);
-        }
-
-        strokeExploredWalls(ctx, originX, originY, cellSize, size, dimNonVision) {
-          const walls = this.currentMaze.walls;
-          ctx.beginPath();
-          for (let y = 0; y < size; y++) {
-            for (let x = 0; x < size; x++) {
-              if (!this.explored[y][x]) continue;
-              const cx = originX + x * cellSize;
-              const cy = originY + y * cellSize;
-              const wMask = walls[y][x];
-              if (wMask & WALL_N) {
-                ctx.moveTo(cx, cy);
-                ctx.lineTo(cx + cellSize, cy);
-              }
-              if (wMask & WALL_W) {
-                ctx.moveTo(cx, cy);
-                ctx.lineTo(cx, cy + cellSize);
-              }
-              if (y === size - 1 && (wMask & WALL_S)) {
-                ctx.moveTo(cx, cy + cellSize);
-                ctx.lineTo(cx + cellSize, cy + cellSize);
-              }
-              if (x === size - 1 && (wMask & WALL_E)) {
-                ctx.moveTo(cx + cellSize, cy);
-                ctx.lineTo(cx + cellSize, cy + cellSize);
-              }
-            }
-          }
-          ctx.stroke();
-        }
-
-        strokeGhostGrid(ctx, ox, oy, cell, span, size, alpha) {
-          ctx.save();
-          ctx.strokeStyle = `rgba(56, 189, 248, ${alpha})`;
-          ctx.lineWidth = 1;
-          ctx.beginPath();
-          for (let y = 0; y <= size; y++) {
-            const gy = oy + y * cell;
-            ctx.moveTo(ox, gy);
-            ctx.lineTo(ox + span, gy);
-          }
-          for (let x = 0; x <= size; x++) {
-            const gx = ox + x * cell;
-            ctx.moveTo(gx, oy);
-            ctx.lineTo(gx, oy + span);
-          }
-          ctx.stroke();
-          ctx.restore();
-        }
-
-        renderDiveLogPanel(nowSec) {
-          if (!this.layout.hasLeft) return;
-          const ctx = this.ctx;
-          const { leftX, leftY, leftW } = this.layout;
-          const pad = 12;
-          const inner = leftW - pad * 2;
-          const size = this.currentMaze.size;
-
-          const ex = this.currentMaze.exit.x;
-          const ey = this.currentMaze.exit.y;
-          const distToBeacon = Math.hypot(ex - this.visualPos.x, ey - this.visualPos.y);
-          const maxDist = Math.hypot(size, size);
-          const proxRatio = Math.max(0, Math.min(1, 1 - distToBeacon / maxDist));
-          const beaconKnown = this.explored[ey][ex] === 1;
-
-          const panelH = 446;
-          ctx.save();
-
-          // Glass panel card
-          ctx.fillStyle = "rgba(10, 22, 46, 0.88)";
-          ctx.strokeStyle = "rgba(56, 189, 248, 0.38)";
-          ctx.lineWidth = 1;
-          this.roundRect(ctx, leftX, leftY, leftW, panelH, 12);
-          ctx.fill();
-          ctx.stroke();
-
-          // Header
-          ctx.font = "700 11px ui-sans-serif, system-ui, sans-serif";
-          ctx.fillStyle = "#bae6fd";
-          ctx.textAlign = "left";
-          ctx.fillText("DIVE BRIEF & RADAR", leftX + pad, leftY + 19);
-
-          // Layer / Biome Pill
-          const badgeY = leftY + 28;
-          ctx.fillStyle = "rgba(34, 211, 238, 0.12)";
-          ctx.strokeStyle = "rgba(34, 211, 238, 0.32)";
-          this.roundRect(ctx, leftX + pad, badgeY, inner, 38, 8);
-          ctx.fill();
-          ctx.stroke();
-
-          ctx.fillStyle = "#34d399";
-          ctx.beginPath();
-          ctx.arc(leftX + pad + 11, badgeY + 13, 3.5, 0, Math.PI * 2);
-          ctx.fill();
-
-          ctx.font = "700 12px ui-sans-serif, system-ui, sans-serif";
-          ctx.fillStyle = "#f0f9ff";
-          ctx.fillText(`${this.cfg.label.toUpperCase()} · LAYER ${this.layerIndex + 1}/${this.cfg.layers}`, leftX + pad + 20, badgeY + 17);
-          ctx.font = "600 10.5px ui-monospace, monospace";
-          ctx.fillStyle = "#7dd3fc";
-          ctx.fillText(`SECTOR ${size}x${size} · VIS ${this.cfg.vision.toFixed(1)}`, leftX + pad + 20, badgeY + 31);
-
-          // Animated Sonar Proximity Scope
-          const scopeCy = badgeY + 98;
-          const scopeCx = leftX + leftW / 2;
-          const scopeR = 40;
-
-          ctx.fillStyle = "rgba(4, 10, 24, 0.85)";
-          ctx.beginPath();
-          ctx.arc(scopeCx, scopeCy, scopeR, 0, Math.PI * 2);
-          ctx.fill();
-
-          ctx.strokeStyle = "rgba(56, 189, 248, 0.25)";
-          ctx.lineWidth = 1;
-          for (const f of [0.38, 0.7, 1.0]) {
-            ctx.beginPath();
-            ctx.arc(scopeCx, scopeCy, scopeR * f, 0, Math.PI * 2);
-            ctx.stroke();
-          }
-
-          // Crosshair
-          ctx.strokeStyle = "rgba(56, 189, 248, 0.14)";
-          ctx.beginPath();
-          ctx.moveTo(scopeCx - scopeR, scopeCy);
-          ctx.lineTo(scopeCx + scopeR, scopeCy);
-          ctx.moveTo(scopeCx, scopeCy - scopeR);
-          ctx.lineTo(scopeCx, scopeCy + scopeR);
-          ctx.stroke();
-
-          // Rotating sonar sweep
-          const sweepAng = nowSec * 2.2;
-          const sweepGrad = ctx.createRadialGradient(scopeCx, scopeCy, 2, scopeCx, scopeCy, scopeR);
-          sweepGrad.addColorStop(0, "rgba(52, 211, 153, 0.28)");
-          sweepGrad.addColorStop(1, "rgba(34, 211, 238, 0.02)");
-          ctx.fillStyle = sweepGrad;
-          ctx.beginPath();
-          ctx.moveTo(scopeCx, scopeCy);
-          ctx.arc(scopeCx, scopeCy, scopeR, sweepAng - 0.65, sweepAng);
-          ctx.closePath();
-          ctx.fill();
-
-          ctx.strokeStyle = "rgba(52, 211, 153, 0.75)";
-          ctx.lineWidth = 1.5;
-          ctx.beginPath();
-          ctx.moveTo(scopeCx, scopeCy);
-          ctx.lineTo(scopeCx + Math.cos(sweepAng) * scopeR, scopeCy + Math.sin(sweepAng) * scopeR);
-          ctx.stroke();
-
-          // Proximity ring or Locked Beacon dot
-          if (beaconKnown) {
-            const ang = Math.atan2(ey - this.visualPos.y, ex - this.visualPos.x);
-            const rDist = Math.min(scopeR - 6, (distToBeacon / maxDist) * scopeR * 1.4);
-            const bx = scopeCx + Math.cos(ang) * rDist;
-            const by = scopeCy + Math.sin(ang) * rDist;
-            ctx.fillStyle = "#34d399";
-            ctx.beginPath();
-            ctx.arc(bx, by, 4, 0, Math.PI * 2);
-            ctx.fill();
-          } else {
-            const pingR = Math.max(5, (1 - proxRatio) * (scopeR - 5));
-            ctx.strokeStyle = `rgba(52, 211, 153, ${(0.35 + 0.35 * Math.sin(nowSec * 4)).toFixed(2)})`;
-            ctx.lineWidth = 1.8;
-            ctx.beginPath();
-            ctx.arc(scopeCx, scopeCy, pingR, 0, Math.PI * 2);
-            ctx.stroke();
-          }
-
-          // Center player dot
-          ctx.fillStyle = "#e0f2fe";
-          ctx.beginPath();
-          ctx.arc(scopeCx, scopeCy, 2.5, 0, Math.PI * 2);
-          ctx.fill();
-
-          // Signal strength label & bar
-          const sigY = scopeCy + scopeR + 18;
-          const sigLabel = beaconKnown ? "LOCKED" : (proxRatio > 0.68 ? "STRONG" : (proxRatio > 0.4 ? "WARM" : "WEAK"));
-          const sigColor = beaconKnown ? "#34d399" : (proxRatio > 0.68 ? "#fbbf24" : "#38bdf8");
-          this.drawPanelMetric(ctx, leftX + pad, sigY, inner, "BEACON SIGNAL", sigLabel, beaconKnown ? 1 : proxRatio, sigColor, 1);
-
-          // Divider
-          const ruleY = sigY + 28;
-          ctx.strokeStyle = "rgba(56, 189, 248, 0.2)";
-          ctx.beginPath();
-          ctx.moveTo(leftX + pad, ruleY);
-          ctx.lineTo(leftX + leftW - pad, ruleY);
-          ctx.stroke();
-
-          // Scoring Rules
-          ctx.font = "700 10px ui-sans-serif, system-ui, sans-serif";
-          ctx.fillStyle = "#94a3b8";
-          ctx.textAlign = "left";
-          ctx.fillText("SCORING", leftX + pad, ruleY + 18);
-
-          const rules = [
-            ["Stardust", "+100", "#fbbf24"],
-            ["Layer Descent", "+250", "#34d399"],
-            ["Run Clear", "+500", "#38bdf8"],
-            ["Time Bonus", "Par 8/s", "#a78bfa"]
-          ];
-          rules.forEach(([lbl, val, col], idx) => {
-            const ry = ruleY + 35 + idx * 17;
-            ctx.font = "600 11px ui-sans-serif, system-ui, sans-serif";
-            ctx.fillStyle = "#cbd5e1";
-            ctx.textAlign = "left";
-            ctx.fillText(lbl, leftX + pad, ry);
-            ctx.font = "700 11px ui-monospace, monospace";
-            ctx.fillStyle = col;
-            ctx.textAlign = "right";
-            ctx.fillText(val, leftX + leftW - pad, ry);
-          });
-
-          // Divider 2
-          const ctrlY = ruleY + 110;
-          ctx.strokeStyle = "rgba(56, 189, 248, 0.2)";
-          ctx.beginPath();
-          ctx.moveTo(leftX + pad, ctrlY);
-          ctx.lineTo(leftX + leftW - pad, ctrlY);
-          ctx.stroke();
-
-          // Controls
-          ctx.font = "700 10px ui-sans-serif, system-ui, sans-serif";
-          ctx.fillStyle = "#94a3b8";
-          ctx.textAlign = "left";
-          ctx.fillText("CONTROLS", leftX + pad, ctrlY + 17);
-
-          const ctrls = [
-            ["WASD / Arrows", "Move"],
-            ["Click Explored", "Auto-Path"],
-            ["1 / 2 / 3", "Depth"],
-            ["R / M", "Reset / Mute"]
-          ];
-          ctrls.forEach(([k, act], idx) => {
-            const cy = ctrlY + 34 + idx * 18;
-            ctx.font = "700 10.5px ui-monospace, monospace";
-            ctx.fillStyle = "#e0f2fe";
-            ctx.textAlign = "left";
-            ctx.fillText(k, leftX + pad, cy);
-            ctx.font = "600 10.5px ui-sans-serif, system-ui, sans-serif";
-            ctx.fillStyle = "#94a3b8";
-            ctx.textAlign = "right";
-            ctx.fillText(act, leftX + leftW - pad, cy);
-          });
-
-          ctx.restore();
-        }
-
-        renderMinimap(nowSec) {
-          if (window.innerWidth <= 860) return;
-          const ctx = this.ctx;
-          const { miniX, miniY, miniSize } = this.layout;
-          const size = this.currentMaze.size;
-          const pad = 12;
-          const inner = miniSize - pad * 2;
-          const mCell = inner / size;
-
-          ctx.save();
-          // Panel background (Minimap + Visual Telemetry Card)
-          const infoH = 224;
-          const panelH = miniSize + 24 + infoH;
-          ctx.fillStyle = "rgba(10, 22, 46, 0.88)";
-          ctx.strokeStyle = "rgba(56, 189, 248, 0.38)";
-          ctx.lineWidth = 1;
-          this.roundRect(ctx, miniX, miniY, miniSize, panelH, 12);
-          ctx.fill();
-          ctx.stroke();
-
-          // Header
-          ctx.font = "700 11px ui-sans-serif, system-ui, sans-serif";
-          ctx.fillStyle = "#bae6fd";
-          ctx.textAlign = "left";
-          ctx.fillText("SONAR & TELEMETRY", miniX + pad, miniY + 17);
-
-          const mapX = miniX + pad;
-          const mapY = miniY + 24;
-
-          // Unexplored dark base
-          ctx.fillStyle = "rgba(4, 10, 24, 0.90)";
-          ctx.fillRect(mapX, mapY, inner, inner);
-
-          // Ghost sonar grid on minimap
-          this.strokeGhostGrid(ctx, mapX, mapY, mCell, inner, size, 0.08);
-
-          // Explored cells & walls (strictly synced with main fog!)
-          for (let y = 0; y < size; y++) {
-            for (let x = 0; x < size; x++) {
-              if (!this.explored[y][x]) continue;
-              const dist = Math.hypot(x - this.visualPos.x, y - this.visualPos.y);
-              ctx.fillStyle = dist <= this.cfg.vision ? "rgba(34, 211, 238, 0.22)" : "rgba(56, 189, 248, 0.09)";
-              ctx.fillRect(mapX + x * mCell, mapY + y * mCell, mCell + 0.4, mCell + 0.4);
-            }
-          }
-
-          ctx.strokeStyle = "rgba(224, 242, 254, 0.72)";
-          ctx.lineWidth = 1;
-          ctx.beginPath();
-          for (let y = 0; y < size; y++) {
-            for (let x = 0; x < size; x++) {
-              if (!this.explored[y][x]) continue;
-              const cx = mapX + x * mCell;
-              const cy = mapY + y * mCell;
-              const wMask = this.currentMaze.walls[y][x];
-              if (wMask & WALL_N) { ctx.moveTo(cx, cy); ctx.lineTo(cx + mCell, cy); }
-              if (wMask & WALL_W) { ctx.moveTo(cx, cy); ctx.lineTo(cx, cy + mCell); }
-              if (y === size - 1 && (wMask & WALL_S)) { ctx.moveTo(cx, cy + mCell); ctx.lineTo(cx + mCell, cy + mCell); }
-              if (x === size - 1 && (wMask & WALL_E)) { ctx.moveTo(cx + mCell, cy); ctx.lineTo(cx + mCell, cy + mCell); }
-            }
-          }
-          ctx.stroke();
-
-          // Explored stardust dots
-          for (const star of this.currentMaze.stardust) {
-            if (!star.collected && this.explored[star.y][star.x]) {
-              ctx.fillStyle = "#fbbf24";
-              ctx.beginPath();
-              ctx.arc(mapX + (star.x + 0.5) * mCell, mapY + (star.y + 0.5) * mCell, Math.max(1.8, mCell * 0.25), 0, Math.PI * 2);
-              ctx.fill();
-            }
-          }
-
-          // Exit beacon on minimap (bright if explored, faint pulse if unexplored)
-          const ex = this.currentMaze.exit.x;
-          const ey = this.currentMaze.exit.y;
-          const mex = mapX + (ex + 0.5) * mCell;
-          const mey = mapY + (ey + 0.5) * mCell;
-          ctx.fillStyle = this.explored[ey][ex] ? "#34d399" : `rgba(52, 211, 153, ${0.28 + 0.22 * Math.sin(nowSec * 3)})`;
-          ctx.beginPath();
-          ctx.arc(mex, mey, Math.max(2.4, mCell * 0.34), 0, Math.PI * 2);
-          ctx.fill();
-
-          // Player dot
-          ctx.fillStyle = "#ffffff";
-          ctx.shadowColor = "#38bdf8";
-          ctx.shadowBlur = 6;
-          ctx.beginPath();
-          ctx.arc(
-            mapX + (this.visualPos.x + 0.5) * mCell,
-            mapY + (this.visualPos.y + 0.5) * mCell,
-            Math.max(2.6, mCell * 0.36),
-            0,
-            Math.PI * 2
-          );
-          ctx.fill();
-
-          // Telemetry section below minimap (same glass card, zero overlap)
-          let exploredCount = 0;
-          for (let y = 0; y < size; y++) {
-            for (let x = 0; x < size; x++) {
-              if (this.explored[y][x]) exploredCount++;
-            }
-          }
-          const exploredRatio = exploredCount / (size * size);
-          const exploredPct = Math.round(exploredRatio * 100);
-          const depthRatio = (this.layerIndex + 1) / this.cfg.layers;
-
-          const infoY = mapY + inner + 10;
-          ctx.shadowBlur = 0;
-          ctx.strokeStyle = "rgba(56, 189, 248, 0.22)";
-          ctx.lineWidth = 1;
-          ctx.beginPath();
-          ctx.moveTo(miniX + pad, infoY);
-          ctx.lineTo(miniX + miniSize - pad, infoY);
-          ctx.stroke();
-
-          // 1) Explored Arc Progress Ring + Label (Thumbnail-legible scale)
-          const ringCx = miniX + pad + 34;
-          const ringCy = infoY + 42;
-          const ringR = 29;
-          ctx.lineWidth = 6;
-          ctx.lineCap = "round";
-          ctx.strokeStyle = "rgba(148, 163, 184, 0.18)";
-          ctx.beginPath();
-          ctx.arc(ringCx, ringCy, ringR, 0, Math.PI * 2);
-          ctx.stroke();
-
-          if (exploredRatio > 0) {
-            ctx.strokeStyle = "#38bdf8";
-            ctx.beginPath();
-            ctx.arc(ringCx, ringCy, ringR, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * exploredRatio);
-            ctx.stroke();
-          }
-
-          ctx.font = "700 18px ui-monospace, monospace";
-          ctx.fillStyle = "#f0f9ff";
-          ctx.textAlign = "center";
-          ctx.textBaseline = "middle";
-          ctx.fillText(`${exploredPct}%`, ringCx, ringCy);
-
-          ctx.textBaseline = "alphabetic";
-          ctx.textAlign = "left";
-          ctx.font = "700 11px ui-sans-serif, system-ui, sans-serif";
-          ctx.fillStyle = "#94a3b8";
-          ctx.fillText("EXPLORED", ringCx + 38, ringCy - 6);
-          ctx.font = "700 13px ui-monospace, monospace";
-          ctx.fillStyle = "#38bdf8";
-          ctx.fillText(`${exploredCount}/${size * size}`, ringCx + 38, ringCy + 12);
-
-          // 2) Stardust Discrete Glowing Diamonds
-          const dustY = infoY + 90;
-          ctx.font = "700 10.5px ui-sans-serif, system-ui, sans-serif";
-          ctx.fillStyle = "#94a3b8";
-          ctx.textAlign = "left";
-          ctx.fillText("STARDUST", miniX + pad, dustY);
-          ctx.font = "700 12px ui-monospace, monospace";
-          ctx.fillStyle = "#fbbf24";
-          ctx.textAlign = "right";
-          ctx.fillText(`${this.collectedStardust}/${this.cfg.stardustTotal}`, miniX + miniSize - pad, dustY);
-
-          const totalStars = this.cfg.stardustTotal;
-          const cols = totalStars <= 8 ? totalStars : (totalStars <= 16 ? 8 : 12);
-          const rows = Math.ceil(totalStars / cols);
-          const dStep = Math.min(20, (inner - 4) / cols);
-          const dSize = totalStars <= 16 ? 5.6 : 4.2;
-          for (let i = 0; i < totalStars; i++) {
-            const col = i % cols;
-            const row = Math.floor(i / cols);
-            const dx = miniX + pad + 7 + col * dStep;
-            const dy = dustY + 14 + row * 14;
-            const lit = i < this.collectedStardust;
-            ctx.save();
-            ctx.translate(dx, dy);
-            ctx.fillStyle = lit ? "#fbbf24" : "rgba(148, 163, 184, 0.22)";
-            ctx.beginPath();
-            ctx.moveTo(0, -dSize);
-            ctx.lineTo(dSize * 0.78, 0);
-            ctx.lineTo(0, dSize);
-            ctx.lineTo(-dSize * 0.78, 0);
-            ctx.closePath();
-            ctx.fill();
-            if (lit) {
-              ctx.fillStyle = "#fef3c7";
-              ctx.beginPath();
-              ctx.arc(0, 0, dSize * 0.34, 0, Math.PI * 2);
-              ctx.fill();
-            }
-            ctx.restore();
-          }
-
-          // 3) Depth Segmented Capsules
-          const depthY = dustY + (rows > 1 ? 42 : 30);
-          this.drawPanelMetric(ctx, miniX + pad, depthY, inner, "DEPTH", `${this.layerIndex + 1}/${this.cfg.layers}`, depthRatio, "#34d399", this.cfg.layers);
-
-          // 4) Semantic Status Pill (Beacon / Sonar / Coral-Rose Fog Alert)
-          const statusY = depthY + 30;
-          const beaconKnown = this.explored[ey][ex] === 1;
-          const statusColor = this.alertTimer > 0 ? "#fb7185" : (beaconKnown ? "#34d399" : "#38bdf8");
-          const statusText = this.alertTimer > 0 ? "FOG BOUNDARY" : (beaconKnown ? "BEACON LOCKED" : "SONAR ACTIVE");
-          ctx.fillStyle = this.alertTimer > 0 ? "rgba(251, 113, 133, 0.18)" : (beaconKnown ? "rgba(52, 211, 153, 0.16)" : "rgba(56, 189, 248, 0.14)");
-          this.roundRect(ctx, miniX + pad, statusY, inner, 24, 6);
-          ctx.fill();
-          ctx.fillStyle = statusColor;
-          ctx.beginPath();
-          ctx.arc(miniX + pad + 11, statusY + 12, 3.5, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.font = "700 10.5px ui-monospace, monospace";
-          ctx.textAlign = "left";
-          ctx.fillText(statusText, miniX + pad + 21, statusY + 15.5);
-
-          ctx.restore();
-        }
-
-        drawPlayerBird(ctx, x, y, cellSize, nowSec) {
-          const r=cellSize*0.42, hover=Math.sin(nowSec*5)*cellSize*0.03;
-          ctx.save();
-          const glow=ctx.createRadialGradient(x,y,1,x,y,r*2.6);
-          glow.addColorStop(0,"rgba(255,247,237,0.9)"); glow.addColorStop(0.4,"rgba(251,191,36,0.45)"); glow.addColorStop(1,"rgba(251,191,36,0)");
-          ctx.fillStyle=glow; ctx.beginPath(); ctx.arc(x,y,r*2.6,0,Math.PI*2); ctx.fill();
-          ctx.translate(x,y+hover);
-          ctx.strokeStyle="#fbbf24"; ctx.lineWidth=Math.max(2,cellSize*0.07);
-          ctx.beginPath(); ctx.arc(0,-r*0.85,r*0.45,Math.PI,0); ctx.stroke();
-          ctx.fillStyle="#92400e"; ctx.fillRect(-r*0.55,-r*0.9,r*1.1,r*0.28);
-          const glass=ctx.createRadialGradient(0,0,1,0,0,r);
-          glass.addColorStop(0,"#fff7ed"); glass.addColorStop(0.5,"#fde68a"); glass.addColorStop(1,"rgba(245,158,11,0.9)");
-          ctx.fillStyle=glass; ctx.beginPath(); ctx.ellipse(0,r*0.1,r*0.62,r*0.78,0,0,Math.PI*2); ctx.fill();
-          ctx.strokeStyle="#92400e"; ctx.lineWidth=Math.max(1.5,cellSize*0.05); ctx.stroke();
-          ctx.fillStyle="#fff"; ctx.beginPath(); ctx.ellipse(0,r*0.15+Math.sin(nowSec*7)*r*0.05,r*0.22,r*0.38,0,0,Math.PI*2); ctx.fill();
-          ctx.fillStyle="#92400e"; ctx.fillRect(-r*0.55,r*0.82,r*1.1,r*0.24);
-          ctx.restore();
-        }
-
-        drawPanelMetric(ctx, x, y, width, label, valueText, ratio, color, segments) {
-          ctx.font = "700 10px ui-sans-serif, system-ui, sans-serif";
-          ctx.fillStyle = "#94a3b8";
-          ctx.textAlign = "left";
-          ctx.fillText(label, x, y);
-
-          ctx.font = "700 11px ui-monospace, monospace";
-          ctx.fillStyle = color;
-          ctx.textAlign = "right";
-          ctx.fillText(valueText, x + width, y);
-
-          const barY = y + 6;
-          const barH = 6;
-          if (segments > 1) {
-            const gap = 3;
-            const segW = (width - gap * (segments - 1)) / segments;
-            const filled = Math.round(ratio * segments);
-            for (let i = 0; i < segments; i++) {
-              ctx.fillStyle = i < filled ? color : "rgba(148, 163, 184, 0.16)";
-              this.roundRect(ctx, x + i * (segW + gap), barY, segW, barH, 3);
-              ctx.fill();
-            }
-          } else {
-            ctx.fillStyle = "rgba(148, 163, 184, 0.16)";
-            this.roundRect(ctx, x, barY, width, barH, 3);
-            ctx.fill();
-            const fillW = Math.max(ratio > 0 ? 4 : 0, Math.min(width, width * ratio));
-            if (fillW > 0) {
-              ctx.fillStyle = color;
-              this.roundRect(ctx, x, barY, fillW, barH, 3);
-              ctx.fill();
-            }
-          }
-        }
-
-        roundRect(ctx, x, y, w, h, r) {
-          ctx.beginPath();
-          ctx.moveTo(x + r, y);
-          ctx.arcTo(x + w, y, x + w, y + h, r);
-          ctx.arcTo(x + w, y + h, x, y + h, r);
-          ctx.arcTo(x, y + h, x, y, r);
-          ctx.arcTo(x, y, x + w, y, r);
-          ctx.closePath();
-        }
-
-        loop(now) {
-          const dt = Math.min(0.05, (now - this.lastFrameTime) / 1000);
-          this.lastFrameTime = now;
-          const nowSec = now / 1000;
-          this.update(dt, nowSec);
-          this.render(nowSec);
-          requestAnimationFrame((t) => this.loop(t));
-        }
+      this.queued = null;
+      if (!direction) return;
+      this.angle = Math.atan2(direction.dy, direction.dx);
+      if (this.currentMaze.walls[y][x] & direction.bit) return;
+      this.from = this.player;
+      this.player = { x: x + direction.dx, y: y + direction.dy };
+      this.travel = moveDuration;
+      sound(175 + this.steps % 4 * 12, .11, .018);
+    }
+
+    arrive() {
+      this.steps++;
+      this.trail.push(this.from);
+      if (this.trail.length > 12) this.trail.shift();
+      this.reveal();
+      const star = this.currentMaze.stardust.find(s => !s.collected && sameCell(s, this.player));
+      if (star) {
+        star.collected = true;
+        this.collectedStardust++;
+        this.score += 100;
+        announce('Stardust +100');
+        sound(880, .7);
       }
+      if (sameCell(this.player, this.currentMaze.exit)) {
+        if (this.layerIndex + 1 < this.layers.length) {
+          this.score += 250;
+          sound(440, .8);
+          this.loadLayer(this.layerIndex + 1);
+          return;
+        }
+        this.finish();
+      }
+      this.hud();
+    }
 
-      window.__noctilume = new NoctilumeGame();
-    })();
-  </script>
+    finish() {
+      this.won = true;
+      this.autoPath = [];
+      this.held.clear();
+      const { label, par, layers, stars } = this.cfg;
+      this.score += 500 + Math.max(0, Math.round((par - this.elapsed) * 8));
+      const ratio = this.collectedStardust / (layers * stars);
+      let rank = 'B';
+      if (ratio >= .8 && this.elapsed <= par) rank = 'S';
+      else if (ratio >= .5 || this.elapsed <= par * 1.15) rank = 'A';
+      byId('victoryTitle').textContent = `${label} cleared`;
+      byId('victoryRank').textContent = rank;
+      byId('results').textContent = `${this.score} points · ${formatTime(this.elapsed)} · ${this.steps} steps · ${this.collectedStardust}/${layers * stars} stars`;
+      victory.showModal?.();
+      sound(660, 1.2);
+      sound(990, 1.5);
+    }
+  }
+
+  const game = window.__noctilume = new Dive();
+  const backdrop = document.createElement('canvas');
+  const water = backdrop.getContext('2d');
+  let width, height, tile, originX, originY;
+
+  function circle(context, x, y, radius, fill) {
+    context.beginPath();
+    context.arc(x, y, radius, 0, tau);
+    context.fillStyle = fill;
+    context.fill();
+  }
+
+  function resize() {
+    width = window.innerWidth;
+    height = window.innerHeight;
+    const scale = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = width * scale;
+    canvas.height = height * scale;
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    backdrop.width = width;
+    backdrop.height = height;
+    tile = Math.max(24, Math.min(86, width / 8, height / 9));
+  }
+
+  // Paint the light shafts and kelp once per viewport size.
+  function seascape() {
+    const sea = water.createLinearGradient(0, 0, 0, height);
+    sea.addColorStop(0, '#113e57');
+    sea.addColorStop(.52, '#08223f');
+    sea.addColorStop(1, '#020b1e');
+    water.fillStyle = sea;
+    water.fillRect(0, 0, width, height);
+    const light = water.createLinearGradient(0, 0, 0, height * .85);
+    light.addColorStop(0, '#5de5ef1b');
+    light.addColorStop(1, '#5de5ef00');
+    water.fillStyle = light;
+    for (let i = 0; i < 18; i++) {
+      const x = width * (i / 12 + .035 * Math.sin(i * 3));
+      water.beginPath();
+      water.moveTo(x, 0);
+      water.lineTo(x + 10 + i % 4 * 11, 0);
+      water.lineTo(x - height * .23, height);
+      water.lineTo(x - height * .42, height);
+      water.fill();
+    }
+    for (let i = 0; i < 75; i++) {
+      const x = i * width / 74;
+      const h = height * (.04 + .25 * Math.abs(Math.cos(i / 74 * Math.PI)) ** 4) * (.65 + .35 * Math.sin(i * 37));
+      water.fillStyle = ['#06445c88', '#0b344dcc', '#020f25'][i % 3];
+      water.beginPath();
+      water.moveTo(x - 13, height);
+      water.bezierCurveTo(x + 17, height - h * .4, x - 40, height - h * .6, x + 5, height - h);
+      water.bezierCurveTo(x - 15, height - h * .55, x + 34, height - h * .3, x + 10, height);
+      water.fill();
+    }
+  }
+
+  function jelly(x, y, radius, time) {
+    ctx.save();
+    ctx.translate(x, y + Math.sin(time) * radius * .2);
+    ctx.scale(radius, radius);
+    ctx.lineWidth = .025;
+    ctx.strokeStyle = '#8fe5fd66';
+    for (let i = -3; i <= 3; i++) {
+      const a = i * .22;
+      const swing = Math.sin(i + time) * .35;
+      ctx.beginPath();
+      ctx.moveTo(a, 0);
+      ctx.bezierCurveTo(a + swing, .8, a - swing, 1.2, a + swing, 2 + Math.cos(i * 2) * .55);
+      ctx.stroke();
+    }
+    const bell = ctx.createRadialGradient(-.3, -.6, 0, 0, 0, 1.1);
+    bell.addColorStop(0, '#baf9ffbb');
+    bell.addColorStop(.5, '#9f8aff55');
+    bell.addColorStop(1, '#5de5ef33');
+    ctx.fillStyle = bell;
+    ctx.beginPath();
+    ctx.moveTo(-1, .08);
+    ctx.bezierCurveTo(-.95, -1.29, .95, -1.29, 1, .08);
+    ctx.quadraticCurveTo(0, .44, -1, .08);
+    ctx.fill();
+    ctx.stroke();
+    for (let i = -3; i <= 3; i++) circle(ctx, i * .25, .14 - i * i * .014, .045, '#ccfaffaa');
+    ctx.restore();
+  }
+
+  function wallPath(context, unit, mask, x, y) {
+    if (mask & 1) { context.moveTo(x, y); context.lineTo(x + unit, y); }
+    if (mask & 2) { context.moveTo(x + unit, y); context.lineTo(x + unit, y + unit); }
+    if (mask & 4) { context.moveTo(x, y + unit); context.lineTo(x + unit, y + unit); }
+    if (mask & 8) { context.moveTo(x, y); context.lineTo(x, y + unit); }
+  }
+
+  function chart(context, unit, mini) {
+    const { size, walls } = game.currentMaze;
+    context.beginPath();
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        if (!game.explored[y][x]) continue;
+        const left = x * unit;
+        const top = y * unit;
+        if (!mini && (left + unit < -originX || top + unit < -originY || left > width - originX || top > height - originY)) continue;
+        context.fillStyle = mini ? '#236185' : '#092039cf';
+        context.fillRect(left, top, unit + .5, unit + .5);
+        wallPath(context, unit, walls[y][x], left, top);
+      }
+    }
+    context.lineCap = 'round';
+    if (!mini) {
+      context.lineWidth = unit * .16;
+      context.strokeStyle = '#03132c';
+      context.stroke();
+      context.lineWidth = unit * .09;
+      context.strokeStyle = '#167497';
+      context.stroke();
+    }
+    context.lineWidth = mini ? 2 : Math.max(1.5, unit * .035);
+    context.strokeStyle = mini ? '#beeef8' : '#80eaf7';
+    context.stroke();
+  }
+
+  function sparkle(context, x, y, radius, beacon) {
+    context.save();
+    context.translate(x, y);
+    context.fillStyle = beacon ? '#70ffde' : '#ffd370';
+    context.shadowColor = context.fillStyle;
+    context.shadowBlur = radius;
+    context.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const length = i % 2 ? radius * (beacon ? .71 : .34) : radius;
+      context.lineTo(Math.sin(i * tau / 8) * length, Math.cos(i * tau / 8) * length);
+    }
+    context.fill();
+    circle(context, 0, 0, radius * .21, beacon ? '#06535c' : '#fff9e6');
+    context.restore();
+  }
+
+  function drawRadar() {
+    const { size, exit, stardust } = game.currentMaze;
+    const unit = 432 / size;
+    radar.clearRect(0, 0, 432, 432);
+    chart(radar, unit, true);
+    for (const star of stardust) {
+      if (!star.collected && game.explored[star.y][star.x]) {
+        circle(radar, (star.x + .5) * unit, (star.y + .5) * unit, 6, '#ffd370');
+      }
+    }
+    sparkle(radar, (exit.x + .5) * unit, (exit.y + .5) * unit, 12, true);
+    const { x, y } = game.player;
+    circle(radar, (x + .5) * unit, (y + .5) * unit, 9, '#fff');
+  }
+
+  function drawBird(x, y, time) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(game.angle);
+    const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, tile * 2.9);
+    glow.addColorStop(0, '#ffe5a393');
+    glow.addColorStop(.4, '#ffd76a44');
+    glow.addColorStop(1, '#ffeb9900');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.arc(0, 0, tile * 2.9, -.56, .56);
+    ctx.fill();
+    ctx.scale(tile / 100, tile / 100);
+    if (Math.cos(game.angle) < 0) ctx.scale(1, -1);
+    ctx.shadowColor = '#ffae35';
+    ctx.shadowBlur = tile * .3;
+    ctx.fillStyle = '#ffb348';
+    ctx.beginPath();
+    ctx.moveTo(-12, 3);
+    ctx.lineTo(-44, -10);
+    ctx.lineTo(-34, 9);
+    ctx.lineTo(-41, 19);
+    ctx.lineTo(0, 13);
+    ctx.fill();
+    circle(ctx, 0, 1, 23, '#ffda73');
+    circle(ctx, 14, -11, 16, '#fff1ba');
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#ff973d';
+    ctx.beginPath();
+    ctx.moveTo(27, -13);
+    ctx.lineTo(42, -7);
+    ctx.lineTo(26, -4);
+    ctx.fill();
+    circle(ctx, 19, -13, 4.8, '#062342');
+    circle(ctx, 20, -14, 1.6, 'white');
+    ctx.fillStyle = '#fff9da';
+    ctx.beginPath();
+    ctx.moveTo(6, 6);
+    ctx.quadraticCurveTo(-4, -10, -32, -17 + Math.sin(time * 6) * 8);
+    ctx.quadraticCurveTo(-20, 20, 6, 6);
+    ctx.fill();
+    ctx.strokeStyle = '#ffd276';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, 21);
+    ctx.lineTo(0, 31);
+    ctx.stroke();
+    ctx.shadowBlur = tile * .25;
+    circle(ctx, 0, 34, 7, '#fff9c0');
+    ctx.restore();
+  }
+
+  function render(time) {
+    ctx.drawImage(backdrop, 0, 0);
+    jelly(width * .13, height * .33, tile * .6, time);
+    jelly(width * .21, height * .25, tile * .27, time + 2);
+    jelly(width * .84, height * .7, tile * .44, time + 1);
+    for (let i = 1; i <= 125; i++) {
+      const x = width * ((i * .61803) % 1) + 7 * Math.sin(time * .6 + i);
+      const y = height - ((i * 71.53 + time * (4 + i % 9)) % height);
+      circle(ctx, x, y, .4 + i % 4 * .45, i % 3 ? '#73dbff50' : '#a0eeffae');
+    }
+    const { player, from, travel, currentMaze, explored } = game;
+    const fraction = reducedMotion ? 0 : travel / moveDuration;
+    const px = (player.x + .5 + (from.x - player.x) * fraction) * tile;
+    const py = (player.y + .5 + (from.y - player.y) * fraction) * tile;
+    const centerX = width * (width > 1000 ? .46 : .5);
+    const centerY = height * (width <= 650 ? .52 : .5);
+    const margin = Math.min(tile * 1.65, width * .18, height * .19);
+    const extent = currentMaze.size * tile;
+    originX = Math.min(centerX - margin, Math.max(centerX + margin - extent, centerX - px));
+    originY = Math.min(centerY - margin, Math.max(centerY + margin - extent, centerY - py));
+    ctx.save();
+    ctx.translate(originX, originY);
+    chart(ctx, tile, false);
+    for (const [i, cell] of game.trail.entries()) {
+      ctx.globalAlpha = (i + 1) / 16;
+      circle(ctx, (cell.x + .5) * tile, (cell.y + .5) * tile, tile * .06, '#8bdcea');
+    }
+    ctx.globalAlpha = 1;
+    for (const cell of game.autoPath) circle(ctx, (cell.x + .5) * tile, (cell.y + .5) * tile, tile * .07, '#fff4c8');
+    for (const star of currentMaze.stardust) {
+      if (!star.collected && explored[star.y][star.x]) {
+        sparkle(ctx, (star.x + .5) * tile, (star.y + .5) * tile, tile * (.26 + .04 * Math.sin(3 * time + star.phase)), false);
+      }
+    }
+    const exit = currentMaze.exit;
+    const ex = (exit.x + .5) * tile;
+    const ey = (exit.y + .5) * tile;
+    if (explored[exit.y][exit.x]) sparkle(ctx, ex, ey, tile * .36, true);
+    if (Math.hypot(ex - px, ey - py) > 1.2 * tile) {
+      const bearing = Math.atan2(ey - py, ex - px);
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate(bearing);
+      ctx.fillStyle = '#70ffde';
+      ctx.beginPath();
+      ctx.moveTo(.85 * tile, 0);
+      ctx.lineTo(.64 * tile, -.095 * tile);
+      ctx.lineTo(.68 * tile, 0);
+      ctx.lineTo(.64 * tile, .095 * tile);
+      ctx.fill();
+      ctx.restore();
+    }
+    drawBird(px, py, time);
+    ctx.restore();
+    if (game.radarDirty) {
+      drawRadar();
+      game.radarDirty = false;
+    }
+  }
+
+  function restart() { game.startNewRun(game.diffKey); }
+  byId('btnRestart').addEventListener('click', restart);
+  byId('btnPlayAgain').addEventListener('click', restart);
+  byId('btnMute').addEventListener('click', toggleMute);
+  victory.addEventListener('cancel', event => event.preventDefault());
+  for (const button of document.querySelectorAll('[data-diff]')) {
+    button.addEventListener('click', () => game.startNewRun(button.dataset.diff));
+  }
+  window.addEventListener('keydown', event => {
+    if (event.altKey || event.metaKey || event.ctrlKey) return;
+    const key = event.key.toLowerCase();
+    const movement = Object.hasOwn(keys, key);
+    if (movement) event.preventDefault();
+    if (event.repeat) return;
+    enableAudio();
+    if (key === 'm') toggleMute();
+    if (key === 'r') restart();
+    if (['1', '2', '3'].includes(key)) game.startNewRun(Object.keys(levels)[Number(key) - 1]);
+    if (!game.won && movement) {
+      game.held.set(key, Maze.directions[keys[key]]);
+      game.steer(keys[key]);
+    }
+  });
+  window.addEventListener('keyup', event => game.held.delete(event.key.toLowerCase()));
+  let press;
+  window.addEventListener('blur', () => {
+    game.held.clear();
+    game.queued = null;
+    press = null;
+  });
+  canvas.addEventListener('pointerdown', event => {
+    if (!event.isPrimary || event.button !== 0) return;
+    enableAudio();
+    canvas.setPointerCapture(event.pointerId);
+    press = { x: event.clientX, y: event.clientY };
+  });
+  canvas.addEventListener('pointercancel', () => { press = null; });
+  canvas.addEventListener('pointerup', event => {
+    if (!press || !event.isPrimary || game.won) return;
+    const dx = event.clientX - press.x;
+    const dy = event.clientY - press.y;
+    press = null;
+    if (Math.hypot(dx, dy) > 18) {
+      if (Math.abs(dx) > Math.abs(dy)) game.steer(dx > 0 ? 1 : 3);
+      else game.steer(dy > 0 ? 2 : 0);
+    } else {
+      game.navigate(Math.floor((event.clientX - originX) / tile), Math.floor((event.clientY - originY) / tile));
+    }
+  });
+  window.addEventListener('resize', () => { resize(); seascape(); });
+  resize();
+  let previous = performance.now();
+  function frame(now) {
+    const dt = Math.min(.05, (now - previous) / 1000);
+    previous = now;
+    if (!document.hidden) {
+      game.update(dt);
+      render(reducedMotion ? 0 : now / 1000);
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(now => { seascape(); frame(now); });
+})();
+</script>
 </body>
 </html>
