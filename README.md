@@ -1,6 +1,8 @@
 # Noctilume
 
-![HTML5 Canvas](https://img.shields.io/badge/HTML5-Canvas-155e75) ![Screenshots](https://img.shields.io/badge/screenshots-1280x720-3730a3)
+[![make.fun bounty](https://make.fun/badge/best-maze-game-20261212-1200.svg)](https://make.fun/bounty/best-maze-game-20261212-1200)
+[![make.fun rank](https://make.fun/badge/best-maze-game-20261212-1200/lixiang040608/noctilume/rank.svg)](https://make.fun/bounty/best-maze-game-20261212-1200)
+[![make.fun reward](https://make.fun/badge/best-maze-game-20261212-1200/lixiang040608/noctilume/reward.svg)](https://make.fun/bounty/best-maze-game-20261212-1200)
 
 Guide a lantern bird through a fog-covered underwater maze. Collect stardust and use the radar to find the beacon.
 
